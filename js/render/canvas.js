@@ -18,11 +18,11 @@
   };
   EF.invalidateSea = () => { SEAOK = 0; };
 
-  EF.fxAdd = function (t, x, y, c) {
+  EF.fxAdd = function (t, x, y, c, x2, y2) {
     if (EF.FX.length > 140) EF.FX.shift();
-    EF.FX.push({ t, x, y, c: c || '#fff', s: performance.now(), r: Math.random() * 6.28 });
+    EF.FX.push({ t, x, y, c: c || '#fff', x2, y2, s: performance.now(), r: Math.random() * 6.28 });
   };
-  const FXD = { muzzle: 380, boom: 1500, clash: 1700, capture: 1600, water: 950 };
+  const FXD = { muzzle: 380, boom: 1500, clash: 1700, capture: 1600, water: 950, intercept: 850 };
 
   function relief() {
     if (RELIEF) return RELIEF;
@@ -265,6 +265,15 @@
       } else if (e.t === 'capture') {
         cx.strokeStyle = e.c; cx.globalAlpha = 1 - a; cx.lineWidth = 4;
         cx.beginPath(); cx.arc(e.x, e.y, 8 + a * 40, 0, 7); cx.stroke(); cx.globalAlpha = 1;
+      } else if (e.t === 'intercept') {
+        if (e.x2 != null && e.y2 != null) {
+          cx.strokeStyle = `rgba(56,189,248,${0.9 * (1 - a)})`; cx.lineWidth = 2;
+          cx.setLineDash([5, 4]);
+          cx.beginPath(); cx.moveTo(e.x2, e.y2); cx.lineTo(e.x, e.y); cx.stroke();
+          cx.setLineDash([]);
+        }
+        cx.strokeStyle = `rgba(186,230,253,${1 - a})`; cx.lineWidth = 2;
+        cx.beginPath(); cx.arc(e.x, e.y, 5 + a * 16, 0, 7); cx.stroke();
       }
     }
   }
@@ -465,7 +474,7 @@
         cx.fillStyle = EF.hcol(m.hp); cx.fillRect(x - 18, y + 4.5, 36 * m.hp, 1.8);
         cx.fillStyle = '#60a5fa'; cx.fillRect(x - 18, y + 6.3, 36 * m.mo, 1.7);
 
-        if (m.halted) { tag('⏸', x - 24, y - 9, '9px system-ui'); }
+        if (m.halted) { tag((m.ent || 0) >= 0.35 ? '🛡' : '⏸', x - 24, y - 9, '9px system-ui'); }
         if (m.forced) { tag('⚡', x + 24, y - 9, '10px system-ui'); }
         if (m.embark) {
           const f = Math.max(0, Math.min(1, 1 - (m.embark.end - G.t) / m.embark.max));
@@ -648,6 +657,7 @@
           tag('⚠', p.x + 17, p.y + 14, '12px system-ui');
         }
         if (p.coastal && EF.bm(p) < 1) tag('🚫', p.x - 17, p.y + 14, '12px system-ui');
+        if (v && EF.tot(p.u) > 0 && (p.ent || 0) >= 0.35) tag('🛡', p.x - 14, p.y - 2, '10px system-ui');
         if (v && p.ind) {
           const x0 = p.x + 13, y0 = p.y + 3;
           cx.fillStyle = 'rgba(20,24,30,.92)'; cx.fillRect(x0, y0, 12, 6);

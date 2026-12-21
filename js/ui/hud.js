@@ -257,8 +257,12 @@
   };
 
   function showTab(t) {
-    ['prov', 'mkt', 'dip', 'spy'].forEach(k => $('tab-' + k).classList.toggle('hid', k !== t));
+    ['prov', 'min', 'mkt', 'dip', 'spy'].forEach(k => $('tab-' + k).classList.toggle('hid', k !== t));
     $('tabs').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+    if (t === 'min' && EF.G) {
+      EF.G.ministryBadge = 0;
+      $('mbadge').textContent = '';
+    }
   }
 
   // UI Rendering Helpers
@@ -271,13 +275,16 @@
     const bt = EF.BT.find(b => b.kind === 'prov' && b.p === p);
     const own = p.o === G.me, hasGuns = own && !sea && EF.RNG(p.u, p) > 0;
     const intelActive = G.intel && G.intel[p.id] > G.t;
+    const entPct = !sea && v && EF.tot(p.u) > 0 ? Math.round((p.ent || 0) * 25) : 0;
 
-    let h = `<div class="meta"><span class="chip">${EF.fi(p.o, 16)} ${p.o === 'SEA' ? 'Open sea' : EF.NATIONS[p.o][0]}</span>${p.cap ? '<span class="chip">★ Capital</span>' : ''}${!sea ? `<span class="chip">${p.v > 1 ? '2× Double' : '1× Single'} ${EF.RNm[p.r]}</span>` : ''}${p.coastal ? (p.port ? `<span class="chip">⚓ Port Lv ${p.port}</span>` : '<span class="chip">⚓ Coastal</span>') : ''}${p.aero ? `<span class="chip">✈ Airfield Lv ${p.aero}</span>` : ''}${EF.bm(p) < 1 ? '<span class="chip bad">Blockaded</span>' : ''}${!sea && p.st < 0.5 ? '<span class="chip bad">Unrest</span>' : ''}${intelActive ? '<span class="chip" style="background:#0284c7;color:#fff">🕵 Intel Active</span>' : ''}${hasGuns ? `<span class="chip ${p.autoFire !== false ? '' : 'bad'}">${p.autoFire !== false ? '🛡 Auto-Defend' : 'Auto-Defend OFF'}</span>` : ''}</div>`;
+    let h = `<div class="meta"><span class="chip">${EF.fi(p.o, 16)} ${p.o === 'SEA' ? 'Open sea' : EF.NATIONS[p.o][0]}</span>${p.cap ? '<span class="chip">★ Capital</span>' : ''}${!sea ? `<span class="chip">${p.v > 1 ? '2× Double' : '1× Single'} ${EF.RNm[p.r]}</span>` : ''}${p.coastal ? (p.port ? `<span class="chip">⚓ Port Lv ${p.port}</span>` : '<span class="chip">⚓ Coastal</span>') : ''}${p.aero ? `<span class="chip">✈ Airfield Lv ${p.aero}</span>` : ''}${entPct > 0 ? `<span class="chip">🛡 Entrenched +${entPct}%</span>` : ''}${EF.bm(p) < 1 ? '<span class="chip bad">Blockaded</span>' : ''}${!sea && p.st < 0.5 ? '<span class="chip bad">Unrest</span>' : ''}${intelActive ? '<span class="chip" style="background:#0284c7;color:#fff">🕵 Intel Active</span>' : ''}${hasGuns ? `<span class="chip ${p.autoFire !== false ? '' : 'bad'}">${p.autoFire !== false ? '🛡 Auto-Defend' : 'Auto-Defend OFF'}</span>` : ''}</div>`;
 
     if (!sea) {
-      const pb = 1 + (p.port || 0) * 0.2, m = EF.bm(p) * EF.pm(p) * pb;
+      const pb = 1 + (p.port || 0) * 0.2 * (EF.hasTrad && EF.hasTrad(p.o, 'naval') ? 1.25 : 1);
+      const resMul = EF.hasDoc && EF.hasDoc(p.o, 'war_bonds') ? 1.15 : 1;
+      const m = EF.bm(p) * EF.pm(p) * pb;
       const gpDay = p.v * EF.INC * m * 1.5 + (p.cap ? 1.5 : 0);
-      const rpDay = p.v * 0.3 * m * 1.5;
+      const rpDay = p.v * 0.3 * m * 1.5 * resMul;
       h += `<div class="stats"><div><label>Income</label><b>${EF.ri('g', 15)} ${gpDay.toFixed(1)}<small>/day</small></b></div><div><label>${EF.RNm[p.r]} ${p.v > 1 ? '2×' : '1×'}</label><b>${EF.ri(p.r, 15)} ${rpDay.toFixed(1)}<small>/day</small></b></div><div><label>Defense</label><b>${10 + 2 * p.walls}<small> frontage</small></b></div></div>` + (p.st < 0.99 ? `<div class="hm"><span>Stability</span><div class="bar2"><i style="width:${Math.round(p.st * 100)}%;background:${EF.hcol(p.st)}"></i></div></div>` : '');
     }
     if (bt && v) h += `<div class="note"><b>⚔ Battle in progress</b><small>Round ${bt.rounds} · ${EF.NATIONS[bt.ao][0]} ${EF.tot(bt.au)} vs ${EF.tot(EF.defU(p))} defenders</small></div>`;
@@ -304,7 +311,10 @@
       const f = Math.min(1, (G.t - p.cons.st) / (p.cons.end - p.cons.st));
       right = `<div class="bar"><span style="width:${(f * 100).toFixed(0)}%"></span></div><small>Under construction · ${Math.ceil((p.cons.end - G.t) / EF.DAY_T)} days left</small>`;
     } else if (L >= mx) right = '<small>Fully built</small>';
-    else right = '<small>' + Object.entries(EF.cCost(k, L + 1)).map(([r, v]) => EF.ri(r, 13) + v).join(' ') + ` · ${Math.ceil(EF.CDUR[k](L + 1) / EF.DAY_T)} days</small>`;
+    else {
+      const dur = EF.consDur ? EF.consDur(G.me, k, L + 1) : EF.CDUR[k](L + 1);
+      right = '<small>' + Object.entries(EF.cCost(k, L + 1)).map(([r, v]) => EF.ri(r, 13) + v).join(' ') + ` · ${Math.ceil(dur / EF.DAY_T)} days</small>`;
+    }
     return `<img src="${EF.BU[k]}" width="26" height="26"><div class="ut"><b>${nm}</b><span class="pips">${pips}</span><small>${fx}</small>${right}</div>`;
   }
 
@@ -331,6 +341,11 @@
     }
     $('rcb').querySelectorAll('button').forEach((b, k) => {
       b.disabled = !(own && land && EF.canRecruit(G.me, p, k));
+      const lk = b.querySelector('.doc-lock');
+      if (lk && EF.UNIT_DOC && EF.UNIT_DOC[k]) {
+        const unlocked = EF.hasDoc && EF.hasDoc(G.me, EF.UNIT_DOC[k]);
+        lk.style.display = unlocked ? 'none' : '';
+      }
     });
     hset('qpn', (own && land && p.q.length)
       ? `<div class="sec" style="margin-top:6px">In production</div>` + p.q.map((j, i) => {
@@ -351,7 +366,7 @@
     const rng = [
       u[3] ? `artillery ${EF.ARANGE}` : '',
       u[6] ? `railgun ${EF.RRANGE}` : '',
-      !army && src.aero >= 1 && u[7] ? `air ${src.aero >= 2 ? EF.PRANGE2 : EF.PRANGE}` : '',
+      !army && src.aero >= 1 && u[7] ? `air ${EF.airRange(G.me, src.aero)}` : '',
       u[9] ? `ships ${EF.SRANGE}` : ''
     ].filter(Boolean).join(' · ');
     const afOn = src.autoFire !== false;
@@ -526,6 +541,68 @@
     hset('spy-pnl', `<div class="sec" style="margin-top:0">Espionage Headquarters (${mySpies.length}/10)</div><div class="mu">Missions resolve daily at 00:00. Counter-spies catch enemy agents.</div>${hireHTML}<div class="sec">Active Operatives</div>${listHTML}<div class="sec">Daily Spy Reports</div>${logs || '<div class="mu">No reports yet.</div>'}`);
   }
 
+  function ministryUI() {
+    const G = EF.G;
+    if (!G || !EF.DOC_TRACKS) return;
+    EF.ensureMinistry(G);
+    const me = G.me, st = G.doc[me] || { done: {}, act: null };
+    const discPct = Math.round(EF.docDiscount() * 100);
+    const costStr = c => Object.entries(c).map(([r, v]) => `${EF.ri(r, 13)}${v}`).join(' ');
+
+    let actHTML = '<div class="note"><b style="font-size:12.5px">Research Slot Idle</b><small>Select a Tier I or unlocked Tier II doctrine below. 1 active research at a time.</small></div>';
+    if (st.act) {
+      const d = EF.DOCTRINES[st.act.id];
+      const f = Math.max(0, Math.min(1, (G.t - st.act.st) / (st.act.end - st.act.st)));
+      const left = Math.max(1, Math.ceil((st.act.end - G.t) / EF.DAY_T));
+      actHTML = `<div class="note" style="outline:1px solid var(--ac)"><div class="doc-top"><b>Researching: ${d.name}</b><button data-doc-cancel="1" style="padding:2px 8px;font-size:11px">Cancel</button></div><div class="bar"><span style="width:${Math.round(f * 100)}%"></span></div><small>${left} day${left > 1 ? 's' : ''} remaining · ${Math.round(f * 100)}%</small></div>`;
+    }
+
+    const tracksHTML = EF.DOC_TRACKS.map(tr => {
+      const docs = EF.DOC_LIST.filter(d => d.track === tr.id).sort((a, b) => a.tier - b.tier);
+      const cards = docs.map(d => {
+        const done = !!st.done[d.id];
+        const running = st.act && st.act.id === d.id;
+        const reqMet = !d.req || !!st.done[d.req];
+        const can = EF.canResearch(me, d.id);
+        const cls = done ? 'done' : running ? 'act' : (!reqMet ? 'lock' : '');
+        const tag = done ? '<span class="doc-tag ok">✓ Active</span>'
+          : running ? '<span class="doc-tag run">Researching</span>'
+          : `<span class="doc-tag">Tier ${d.tier}</span>`;
+        let foot = '';
+        if (!done && !running) {
+          const c = EF.docCost(d.id);
+          foot = `<div class="doc-foot"><span class="doc-cost">${costStr(c)} <span>⏱ ${d.days}d</span></span>${reqMet ? `<button data-doc-start="${d.id}" class="${can ? 'pri' : ''}" ${can ? '' : 'disabled'}>Research</button>` : `<span class="mu" style="font-size:11px">Needs ${EF.DOCTRINES[d.req].name}</span>`}</div>`;
+        }
+        return `<div class="doc-card ${cls}"><div class="doc-top"><b>${d.name}</b>${tag}</div><small style="margin-top:2px">${d.desc}</small>${foot}</div>`;
+      }).join('');
+      return `<div class="doc-track"><div class="doc-th"><span>${tr.icon}</span><span>${tr.name}</span></div>${cards}</div>`;
+    }).join('');
+
+    const tradHTML = EF.TRADITIONS.map(tr => {
+      const pr = EF.tradProgress(me, tr.id);
+      const pct = Math.min(100, Math.round((pr.cur / (pr.max || 1)) * 100));
+      return `<div class="trad-card ${pr.done ? 'done' : ''}"><div class="trad-head"><b>${tr.icon} ${tr.name}</b><span class="doc-tag ${pr.done ? 'ok' : ''}">${pr.done ? '✓ Earned' : pr.txt}</span></div><div class="trad-goal">${tr.goal}</div><div class="trad-bonus">${tr.bonus}</div>${pr.done ? '' : `<div class="bar2" style="margin-top:5px"><i style="width:${pct}%;background:var(--ac)"></i></div>`}</div>`;
+    }).join('');
+
+    const doneCount = Object.keys(st.done).length;
+    const tradCount = Object.values(G.trad[me] || {}).filter(Boolean).length;
+    hset('min-pnl',
+      `<div class="sec" style="margin-top:0">Doctrine Research (${doneCount}/8)${discPct ? ` <span style="color:#4ade80;float:right">−${discPct}% cost</span>` : ''}</div>` +
+      actHTML + tracksHTML +
+      `<div class="sec" style="margin-top:4px">War Traditions (${tradCount}/6)</div><div class="trad-list">${tradHTML}</div>`
+    );
+    $('mbadge').textContent = G.ministryBadge || '';
+  }
+
+  EF.renderEventModal = function (ev) {
+    const G = EF.G;
+    if (!G || !ev) return;
+    const body = typeof ev.body === 'function' ? ev.body(G, G.me) : ev.body;
+    $('evc').innerHTML = `<div class="ev-kick">${ev.kicker || 'Historical Event'} · ${EF.dayStr(G.t)}</div><h3>${ev.title}</h3><p>${body}</p><div class="ev-choices">${ev.choices.map((ch, idx) => `<button class="ev-btn ${idx === 0 ? 'pri' : ''}" data-ev-choice="${idx}"><b>${ch.label}</b><small>${ch.fx}</small></button>`).join('')}</div>`;
+    $('ev').style.display = 'flex';
+  };
+  EF.closeEventModal = function () { $('ev').style.display = 'none'; };
+
   function newsUI() {
     const G = EF.G;
     const cat = $('np-cat') ? $('np-cat').value : 'all';
@@ -574,7 +651,7 @@
 
     if (!force) {
       if ((G.fr = (G.fr || 0) + 1) % 15 === 0) {
-        EF.autosave(); G.ecoV = EF.econ(G.me); side(); dipUI(); mkUI(); spyUI(); abarUI();
+        EF.autosave(); G.ecoV = EF.econ(G.me); side(); ministryUI(); dipUI(); mkUI(); spyUI(); abarUI();
         if (ecoKey && $('ecp').style.display === 'block') $('ecp').innerHTML = ecoHTML(ecoKey, G.ecoV);
         if ($('sb').style.display === 'flex') sbUI();
       }
@@ -588,8 +665,9 @@
     let act = '';
     if (mi2) {
       const isSeaZone = mi2.f.o0 === 'SEA' || mi2.t.o0 === 'SEA', isConv = EF.isConvoy(mi2.u, isSeaZone);
+      const mEnt = !isSeaZone ? Math.round((mi2.ent || 0) * 25) : 0;
       $('pn').textContent = `Army · ${EF.NATIONS[mi2.o][0]}`;
-      $('pi').innerHTML = `<div class="meta"><span class="chip">${EF.fi(mi2.o, 16)} ${EF.NATIONS[mi2.o][0]}</span>${mi2.fight ? '<span class="chip bad">⚔ In battle</span>' : mi2.embark ? `<span class="chip" style="background:#0284c7;color:#fff">⚓ Embarking</span>` : mi2.halted ? '<span class="chip">Holding</span>' : ''}${mi2.forced ? '<span class="chip bad">⚡ Forced March</span>' : ''}${isConv ? '<span class="chip bad">⚠️ Convoy</span>' : ''}</div>${tiles(mi2.u)}${hmHTML(mi2.hp, mi2.mo)}`;
+      $('pi').innerHTML = `<div class="meta"><span class="chip">${EF.fi(mi2.o, 16)} ${EF.NATIONS[mi2.o][0]}</span>${mi2.fight ? '<span class="chip bad">⚔ In battle</span>' : mi2.embark ? `<span class="chip" style="background:#0284c7;color:#fff">⚓ Embarking</span>` : mi2.halted ? '<span class="chip">Holding</span>' : ''}${mEnt > 0 ? `<span class="chip">🛡 Entrenched +${mEnt}%</span>` : ''}${mi2.forced ? '<span class="chip bad">⚡ Forced March</span>' : ''}${isConv ? '<span class="chip bad">⚠️ Convoy</span>' : ''}</div>${tiles(mi2.u)}${hmHTML(mi2.hp, mi2.mo)}`;
       $('upg').style.display = 'none'; $('rcb').style.display = 'none'; $('rch').style.display = 'none';
       act = `<div class="route">${mi2.fight ? 'Engaged in battle' : armyTxt(mi2)}</div>`;
       if (mi2.o === G.me && !mi2.fight) {
@@ -635,7 +713,7 @@
     $('act-ui').innerHTML = act;
     if (G.tgt && G.tgt !== G.lastTgt) $('tab-prov').scrollTop = 0;
     G.lastTgt = G.tgt;
-    dipUI(); mkUI(); spyUI(); abarUI();
+    ministryUI(); dipUI(); mkUI(); spyUI(); abarUI();
   };
 
   function sbUI() {
@@ -763,6 +841,7 @@
     const almode = $('alms') ? $('alms').value : 'hist';
     const vc = $('vcs') ? $('vcs').value : 'maj';
     const df = $('dfs') ? +$('dfs').value : 1;
+    const evMode = $('evms') ? $('evms').value : 'dyn';
 
     if (almode === 'ffa') {
       Object.keys(EF.NATIONS).forEach(a => { EF.R[a] = {}; Object.keys(EF.NATIONS).forEach(b => (EF.R[a][b] = a === b ? '-' : 'peace')); });
@@ -774,13 +853,13 @@
     EF.rebuildMine();
     EF.SD.forEach(p => {
       p.walls = p.ind = p.inf = p.bar = p.port = p.aero = 0;
-      p.autoFire = true; p.bt = null; p.cons = null; p.hit = 0; p.cd = 0;
+      p.autoFire = true; p.bt = null; p.cons = null; p.hit = 0; p.cd = 0; p.ent = 0;
       p.al = {}; p.st = 1; p.hp = 1; p.mo = 1; p.alq = {}; p.q = []; p.ap = Math.random() * 0.8;
       p.u = new Array(EF.U_LEN).fill(0);
       if (p.o0 !== 'SEA') p.u[0] = 5;
     });
 
-    const G = (EF.G = EF.newG(me, vc, df, almode, mapId));
+    const G = (EF.G = EF.newG(me, vc, df, almode, mapId, evMode));
     Object.keys(EF.NATIONS).forEach(a => {
       G.rel[a] = {};
       Object.keys(EF.NATIONS).forEach(b => {
@@ -802,7 +881,7 @@
       EF.NS);
 
     resize(); centerView(); EF.calcVis(); EF.refreshEco();
-    $('ov').style.display = 'none'; $('sb').style.display = 'none';
+    $('ov').style.display = 'none'; $('sb').style.display = 'none'; $('ev').style.display = 'none';
     EF.log(`You lead ${EF.NATIONS[me][0]}. Good luck.`);
     EF.ui(true);
   };
@@ -822,10 +901,11 @@
           ? '<button onclick="EF.installPWA()" class="pri" style="padding:5px 10px;font-size:12px">📲 Install App</button>'
           : (PWA.isStandalone() || PWA.ready ? '<span class="chip">✓ Offline Ready</span>' : ''));
 
-    $('ovc').innerHTML = `<div class="row" style="justify-content:space-between;align-items:center;margin-bottom:6px"><h2 style="margin:0">Eurofront 1914 <small style="display:inline;font-size:15px;color:var(--ac)">v12.1</small></h2>${pwaBadge}</div>${saved}<p>Real-time grand strategy across Europe. Build Aerodromes, Railways, Ports &amp; Fortresses; deploy Armored Cars, Railguns &amp; U-Boats; run Espionage &amp; Stock Market Embargoes.</p>
+    $('ovc').innerHTML = `<div class="row" style="justify-content:space-between;align-items:center;margin-bottom:6px"><h2 style="margin:0">Eurofront 1914 <small style="display:inline;font-size:15px;color:var(--ac)">v13.0</small></h2>${pwaBadge}</div>${saved}<p>Real-time grand strategy across Europe. Research WWI Doctrines &amp; unlock War Traditions in the War Ministry, navigate Dynamic Historical Events, and command land, air &amp; sea.</p>
     <div class="row" style="margin-bottom:8px">
       <label class="mu">Theater <select id="maps">${Object.values(EF.MAPS).map(m => `<option value="${m.id}">${m.name}</option>`).join('')}</select></label>
       <label class="mu">Diplomacy <select id="alms"><option value="hist" selected>Historical (1914 Coalitions)</option><option value="ffa">Free for All</option></select></label>
+      <label class="mu">Events <select id="evms"><option value="dyn" selected>Dynamic</option><option value="off">Off</option></select></label>
       <label class="mu">Victory <select id="vcs"><option value="maj">Majority (coalition)</option><option value="dom">Domination (alone)</option><option value="tot">Total conquest</option><option value="sco">Endless (Sandbox)</option></select></label>
       <label class="mu">AI <select id="dfs"><option value="0">Easy</option><option value="1" selected>Normal</option><option value="2">Hard</option><option value="3">Brutal</option></select></label>
     </div>
@@ -842,7 +922,7 @@
 
   EF.onGameLoaded = function () {
     resize(); centerView(); EF.calcVis(); EF.refreshEco();
-    $('ov').style.display = 'none'; $('sb').style.display = 'none'; $('al').style.display = 'none'; $('gm').style.display = 'none';
+    $('ov').style.display = 'none'; $('sb').style.display = 'none'; $('al').style.display = 'none'; $('gm').style.display = 'none'; $('ev').style.display = 'none';
     EF.G.sp = 0; EF.ui(true);
     EF.log(`Game loaded: ${EF.NATIONS[EF.G.me][0]}. Paused: press 1× to continue.`);
   };
@@ -902,10 +982,14 @@
     if (window.ResizeObserver) new ResizeObserver(() => { fitTop(); resize(); }).observe($('top'));
 
     // Static UI templates
-    $('rcb').innerHTML = EF.T.map((t, k) => `<button class="rb" data-r="${k}" title="${EF.DESC[k]}"><span class="t"><img src="${EF.SU[k]}" width="26" height="18">${t[0]}${t[5] ? `<small style="display:inline;margin-left:2px">Ind ${t[5]}</small>` : ''}</span><small>${EF.DESC[k]}</small><span class="cost">${EF.cs(k)} <span>⏱ ${Math.ceil(EF.TT[k] / EF.DAY_T)}d</span></span></button>`).join('');
+    $('rcb').innerHTML = EF.T.map((t, k) => {
+      const reqDoc = EF.UNIT_DOC && EF.UNIT_DOC[k] && EF.DOCTRINES && EF.DOCTRINES[EF.UNIT_DOC[k]];
+      const lockBadge = reqDoc ? `<span class="doc-lock">🔒 ${reqDoc.name}</span>` : '';
+      return `<button class="rb" data-r="${k}" title="${EF.DESC[k]}"><span class="t"><img src="${EF.SU[k]}" width="26" height="18">${t[0]}${t[5] ? `<small style="display:inline;margin-left:2px">Ind ${t[5]}</small>` : ''}</span><small>${EF.DESC[k]}</small>${lockBadge}<span class="cost">${EF.cs(k)} <span>⏱ ${Math.ceil(EF.TT[k] / EF.DAY_T)}d</span></span></button>`;
+    }).join('');
     $('lg').innerHTML = EF.T.map((t, i) => `<span><img src="${EF.SU[i]}" width="20" height="14"> ${t[0]}</span>`).join('') + EF.RK.map(r => `<span>${EF.ri(r, 14)} ${EF.RNm[r]}</span>`).join('');
     $('mk').innerHTML = EF.RK.map(r => `<div class="mr"><span>${EF.ri(r, 18)}</span><b>${EF.RNm[r]}</b><span class="mu" id="ms-${r}"></span><span class="pc"><b id="mp-${r}"></b><svg id="sk-${r}" width="44" height="14" viewBox="0 0 44 14" style="color:var(--ac)"></svg></span><button data-mk="${r}" data-d="1" id="mb-${r}">Buy</button><button data-mk="${r}" data-d="-1" id="mc-${r}">Sell</button></div>`).join('');
-    $('hpt').innerHTML = `<h4>Controls &amp; Waypoints</h4><ul><li><b>March:</b> Drag from any province or army to any destination or link dot. Hold <b>Shift</b> (or tap <b>⚑</b>) while dragging/clicking to chain <b>Waypoints</b>.</li><li><b>Forced March (⚡):</b> +50% speed at daily HP/morale cost.</li><li><b>Map Modes:</b> Switch between Political, Morale, Diplomacy, and Resources in the bottom-left toolbar.</li></ul><h4>WWI Units &amp; Buildings</h4><ul><li><b>Armored Car:</b> Fast scout &amp; anti-air defense; calms unrest.</li><li><b>Railgun:</b> 240 px siege gun; moves on Railways (Infra Lv 2) with Coal, or by sea between provinces that have both a Railway and a Naval Port.</li><li><b>Aerodrome:</b> Required for Airplanes to strike (190 px) &amp; fly between bases.</li><li><b>Submarine:</b> Stealthed at sea unless spotted by Airplanes or fighting; lethal vs. Battleships &amp; Convoys.</li></ul><h4>Economy, Embargoes &amp; Espionage</h4><ul><li>Running out of <b>Food, Oil, Coal, Steel, Wood, or Gold</b> inflicts real penalties.</li><li>Use the <b>Stock Market</b> Order Board, impose <b>Trade Embargoes</b>, deploy <b>Spies</b>, and read <b>The Daily European</b>.</li></ul>`;
+    $('hpt').innerHTML = `<h4>Controls &amp; Waypoints</h4><ul><li><b>March:</b> Drag from any province or army to any destination or link dot. Hold <b>Shift</b> (or tap <b>⚑</b>) while dragging/clicking to chain <b>Waypoints</b>.</li><li><b>Forced March (⚡):</b> +50% speed at daily HP/morale cost.</li><li><b>Map Modes:</b> Switch between Political, Morale, Diplomacy, and Resources in the bottom-left toolbar.</li></ul><h4>War Ministry: Doctrines &amp; Traditions</h4><ul><li><b>Doctrines:</b> Open the <b>Ministry</b> tab to research 4 tracks (Trench &amp; Assault, Mechanized Armor, Air Corps, Admiralty). Costs drop −5% every 30 days elapsed (up to −40%).</li><li><b>War Traditions:</b> Hit 6 battlefield &amp; economic milestones to earn permanent passive bonuses.</li><li><b>Historical Events:</b> Navigate context-driven WWI decision cards (toggleable in the lobby).</li></ul><h4>WWI Units &amp; Buildings</h4><ul><li><b>Baseline 1914 Units:</b> Infantry, Cavalry, Armored Car, Artillery, and Battleship are available Day 1 via buildings.</li><li><b>Doctrine Units:</b> Light Tank, Heavy Tank, Railgun, Airplane, and Submarine unlock via War Ministry Doctrines.</li><li><b>Railgun:</b> 240 px siege gun; moves on Railways (Infra Lv 2) with Coal, or by sea between provinces that have both a Railway and a Naval Port.</li><li><b>Aerodrome:</b> Required for Airplanes to strike, intercept enemy raids, and fly between bases.</li></ul><h4>Economy, Embargoes &amp; Espionage</h4><ul><li>Running out of <b>Food, Oil, Coal, Steel, Wood, or Gold</b> inflicts real penalties.</li><li>Use the <b>Stock Market</b> Order Board, impose <b>Trade Embargoes</b>, deploy <b>Spies</b>, and read <b>The Daily European</b>.</li></ul>`;
 
     // Canvas pointer interactions
     cv.addEventListener('wheel', e => { if (!EF.G) return; e.preventDefault(); const [sx, sy] = toW(e); zoomAt(sx, sy, e.deltaY < 0 ? 1.18 : 1 / 1.18); }, { passive: false });
@@ -991,7 +1075,7 @@
 
     // Modal-safe global hotkeys
     addEventListener('keydown', e => {
-      const G = EF.G; if (!G || G.alOn) return;
+      const G = EF.G; if (!G || G.alOn || G.evActive) return;
       const tag = e.target && e.target.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
       if (e.key === 'Escape') {
@@ -1046,6 +1130,7 @@
     $('gmt').onclick = e => { const b = e.target.closest('[data-g]'); if (b) gmAct(b.dataset.g, b.dataset.s); };
     $('grab').onclick = () => { document.body.classList.toggle('tall'); resize(); };
     $('al').onclick = e => { const b = e.target.closest('button'); if (!b || !EF.G) return; if (b.id === 'al-go') closeAlert(1); else if (b.id === 'al-ok') closeAlert(0); };
+    $('ev').onclick = e => { const b = e.target.closest('[data-ev-choice]'); if (b && EF.G && EF.resolveEventChoice) EF.resolveEventChoice(+b.dataset.evChoice); };
     $('ofr').onclick = e => {
       const b = e.target.closest('button'); if (!b || !EF.G) return;
       const i = +b.dataset.i, of = EF.G.offers[i];
@@ -1057,6 +1142,13 @@
         }
         EF.G.offers.splice(i, 1); EF.G.dh = ''; dipUI();
       }
+    };
+
+    // War Ministry events
+    $('min-pnl').onclick = e => {
+      const b = e.target.closest('button'); if (!b || !EF.G || EF.G.over) return;
+      if (b.dataset.docStart) { EF.startResearch(EF.G.me, b.dataset.docStart); EF.ui(true); }
+      else if (b.dataset.docCancel) { EF.cancelResearch(EF.G.me); EF.ui(true); }
     };
 
     // Market events

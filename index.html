@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Eurofront 1914">
-  <title>Eurofront 1914 v12.1</title>
+  <title>Eurofront 1914 v13.0</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="icons/favicon.svg">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -19,7 +19,7 @@
   <canvas id="cv"></canvas>
 
   <div id="top" class="glass">
-    <div class="brand">EUROFRONT<small>1914 v12.1</small></div>
+    <div class="brand">EUROFRONT<small>1914 v13.0</small></div>
     <div id="dt"></div>
     <div id="rs"></div>
     <div id="gd"></div>
@@ -67,6 +67,7 @@
     <div id="grab"></div>
     <nav id="tabs">
       <button data-tab="prov" class="on">Province</button>
+      <button data-tab="min">Ministry<i id="mbadge"></i></button>
       <button data-tab="mkt">Market</button>
       <button data-tab="dip">Diplomacy<i id="dbadge"></i></button>
       <button data-tab="spy">Espionage</button>
@@ -93,6 +94,10 @@
       <div class="sec" id="rch">Recruit</div>
       <div id="rcb"></div>
       <div id="qpn"></div>
+    </section>
+
+    <section id="tab-min" class="tabc hid">
+      <div id="min-pnl"></div>
     </section>
 
     <section id="tab-mkt" class="tabc hid">
@@ -122,6 +127,7 @@
 
   <div id="ofr"></div>
   <div id="al"><div id="alc"></div></div>
+  <div id="ev"><div id="evc"></div></div>
 
   <div id="np">
     <div class="np-paper">
@@ -164,6 +170,7 @@
   <script defer src="js/maps/europe1914.js"></script>
   <script defer src="js/engine/map-builder.js"></script>
   <script defer src="js/engine/state.js"></script>
+  <script defer src="js/engine/ministry.js"></script>
   <script defer src="js/engine/economy.js"></script>
   <script defer src="js/engine/espionage-news.js"></script>
   <script defer src="js/engine/combat-nav.js"></script>

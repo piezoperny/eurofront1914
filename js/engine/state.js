@@ -46,9 +46,9 @@
   EF.dayStr = t => new Date(Date.UTC(1914, 7, 1) + Math.floor(t / EF.DAY_T) * 864e5)
     .toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 
-  EF.newG = function (me, vc, df, almode = 'hist', mapId = 'europe1914') {
+  EF.newG = function (me, vc, df, almode = 'hist', mapId = 'europe1914', evMode = 'dyn') {
     const emptyU = () => new Array(EF.U_LEN).fill(0);
-    return {
+    const g = {
       mapId, me, t: 0, sp: 1,
       sel: null, tgt: null, sel_m: null, over: 0, dirty: 1,
       g: {}, rs: {}, at: {}, cd: {}, rel: {}, denounced: {}, aidCd: {},
@@ -58,13 +58,16 @@
       fmOpen: false, ma: new Set(), spl: emptyU(),
       ph: {}, mkl: [], mktOrders: [], tgtA: null, ms: new Set(), mm: false,
       offers: [], px: { ...EF.BP },
-      sync: true, half: true, vc, df, almode,
+      sync: true, half: true, vc, df, almode, evMode,
       mapMode: 'pol',
       spies: [], spyLog: [], intel: {},
       news: [], newsRead: 0, lastDay: -1, lastSurveyDay: -1,
       cas: {}, shortages: {},
+      doc: {}, trad: {}, tstat: {}, evState: { fired: {}, lastDay: -10 }, ministryBadge: 0,
       pht: 0, vt: 0
     };
+    if (EF.ensureMinistry) EF.ensureMinistry(g);
+    return g;
   };
 
   EF.getRel = function (a, b) {
@@ -115,7 +118,7 @@
       v: 2, n: EF.SD.length, ulen: EF.U_LEN, at: Date.now(),
       G: {
         mapId: G.mapId || 'europe1914',
-        me: G.me, t: G.t, sp: G.sp, df: G.df, vc: G.vc, almode: G.almode || 'hist',
+        me: G.me, t: G.t, sp: G.sp, df: G.df, vc: G.vc, almode: G.almode || 'hist', evMode: G.evMode || 'dyn',
         g: G.g, rs: G.rs, at: G.at, cd: G.cd, rel: G.rel,
         denounced: G.denounced || {}, aidCd: G.aidCd || {}, embargoes: G.embargoes || {},
         px: G.px, ph: G.ph, mkl: G.mkl, mktOrders: G.mktOrders || [],
@@ -124,19 +127,21 @@
         news: G.news || [], newsRead: G.newsRead || 0,
         lastDay: G.lastDay ?? -1, lastSurveyDay: G.lastSurveyDay ?? -1,
         cas: G.cas || {},
+        doc: G.doc || {}, trad: G.trad || {}, tstat: G.tstat || {},
+        evState: G.evState || { fired: {}, lastDay: -10 }, ministryBadge: G.ministryBadge || 0,
         pht: G.pht || 0, et: G.et || 0, vt: G.vt || 0
       },
       R: EF.R,
       seq: EF.m_id_seq, bt: EF.bt_id, spySeq: EF.spy_id, ordSeq: EF.ord_id, newsSeq: EF.news_id,
       P: EF.SD.map(p => ({
-        o: p.o, u: p.u, al: p.al, alq: p.alq, hp: p.hp, mo: p.mo, st: p.st,
+        o: p.o, u: p.u, al: p.al, alq: p.alq, hp: p.hp, mo: p.mo, st: p.st, ent: p.ent || 0,
         w: p.walls, i: p.ind, f: p.inf, b: p.bar, port: p.port || 0, aero: p.aero || 0,
         af: p.autoFire !== false, q: p.q, c: p.cons, bt: p.bt, ap: p.ap, cd: p.cd
       })),
       M: EF.M.map(m => ({
         id: m.id, f: m.f.id, t: m.t.id, u: m.u, o: m.o, k: m.k, d: m.d, s: m.s,
         h: m.halted, pa: m.path, wp: m.waypoints || [], st: m.stop, km: m.kmax,
-        hp: m.hp, mo: m.mo, bt: m.bt || null, cd: m.cd || 0, pk: m.park || 0,
+        hp: m.hp, mo: m.mo, ent: m.ent || 0, bt: m.bt || null, cd: m.cd || 0, pk: m.park || 0,
         fi: m.fight || null, re: !!m.resume, af: m.autoFire !== false,
         fm: !!m.forced, eb: m.embark || null, ck: m.coastK ?? null, es: m.embState || null,
         ah: !!m.airHop
@@ -194,7 +199,7 @@
     EF.SD.forEach((p, k) => {
       const q = d.P[k];
       p.o = q.o; p.u = q.u; p.al = q.al; p.alq = q.alq || {};
-      p.hp = q.hp; p.mo = q.mo; p.st = q.st;
+      p.hp = q.hp; p.mo = q.mo; p.st = q.st; p.ent = q.ent || 0;
       p.walls = q.w; p.ind = q.i; p.inf = q.f; p.bar = q.b;
       p.port = q.port || 0; p.aero = q.aero || 0;
       p.autoFire = q.af !== false;
@@ -205,7 +210,7 @@
     EF.M = d.M.map(m => ({
       id: m.id, f: EF.P[m.f], t: EF.P[m.t], u: m.u, o: m.o, k: m.k, d: m.d, s: m.s,
       halted: m.h, path: m.pa, waypoints: m.wp || [], stop: m.st, kmax: m.km,
-      hp: m.hp, mo: m.mo, bt: m.bt, cd: m.cd, park: m.pk, fight: m.fi,
+      hp: m.hp, mo: m.mo, ent: m.ent || 0, bt: m.bt, cd: m.cd, park: m.pk, fight: m.fi,
       resume: m.re, autoFire: m.af !== false, forced: !!m.fm,
       embark: m.eb || null, coastK: m.ck ?? null, embState: m.es || null,
       airHop: !!m.ah
@@ -227,8 +232,9 @@
       a: b.a, st: b.st, et: b.et, dmg: b.dmg, air: !!b.air
     }));
 
-    EF.G = EF.newG(d.G.me, d.G.vc, d.G.df, d.G.almode || 'hist', d.G.mapId || 'europe1914');
+    EF.G = EF.newG(d.G.me, d.G.vc, d.G.df, d.G.almode || 'hist', d.G.mapId || 'europe1914', d.G.evMode || 'dyn');
     Object.assign(EF.G, d.G);
+    if (EF.ensureMinistry) EF.ensureMinistry(EF.G);
     EF.G.pend = d.PD.map(q => {
       const o = { at: q.at, o: q.o };
       ['from', 'u', 'army', 'de', 'to'].forEach(k => { if (q[k] !== undefined && q[k] !== null) o[k] = q[k]; });

@@ -85,9 +85,9 @@ small { display: block; }
 @keyframes pulseShort { 0%, 100% { box-shadow: 0 0 0 1px rgba(239,68,68,.55); } 50% { box-shadow: 0 0 0 3px rgba(239,68,68,.85); background: rgba(220,38,38,.22); } }
 .rc.short { animation: pulseShort 1.4s infinite; }
 
-#nbadge:not(:empty), #dbadge:not(:empty), #ubadge:not(:empty) {
-  margin-left: 5px; background: var(--ac); color: #1a1205; border-radius: 99px;
-  padding: 0 6px; font-style: normal; font-size: 11px; font-weight: 700;
+#nbadge:not(:empty), #dbadge:not(:empty), #ubadge:not(:empty), #mbadge:not(:empty) {
+  margin-left: 4px; background: var(--ac); color: #1a1205; border-radius: 99px;
+  padding: 0 5px; font-style: normal; font-size: 10px; font-weight: 700;
 }
 #pr { white-space: nowrap; max-width: 240px; overflow: hidden; text-overflow: ellipsis; }
 .seg { display: flex; background: var(--glass2); border-radius: 11px; padding: 2px; gap: 2px; }
@@ -98,8 +98,9 @@ aside {
   position: fixed; top: calc(var(--toph, 50px) + 24px); right: 12px; bottom: 12px; width: 356px;
   border-radius: 17px; z-index: 5; display: flex; flex-direction: column; overflow: hidden;
 }
-#tabs { display: flex; gap: 3px; padding: 6px; border-bottom: 1px solid var(--line); }
-#tabs button { flex: 1; border: 0; background: none; color: var(--mu); font-weight: 600; padding: 8px 3px; font-size: 12px; }
+#tabs { display: flex; gap: 2px; padding: 6px; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
+#tabs::-webkit-scrollbar { display: none; }
+#tabs button { flex: 1 0 auto; border: 0; background: none; color: var(--mu); font-weight: 600; padding: 7px 4px; font-size: 11.5px; white-space: nowrap; }
 #tabs button.on { background: var(--glass2); color: var(--tx); }
 .tabc { padding: 14px; overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 12px; }
 .hid { display: none !important; }
@@ -273,4 +274,52 @@ body.pmin #pmin { transform: rotate(180deg); }
   body.pmin #pexp { display: none; }
   #abar { left: 50%; bottom: calc(var(--shh) + 64px); }
   #fmenu { left: 50%; bottom: calc(var(--shh) + 128px); }
+  #tabs { padding: 4px 4px; gap: 1px; }
+  #tabs button { padding: 7px 3px; font-size: 10.5px; }
+  #pmin { width: 24px; font-size: 14px; }
 }
+
+/* War Ministry: Doctrines & War Traditions */
+.doc-track { background: var(--glass2); border: 1px solid var(--line); border-radius: 12px; padding: 9px 10px; margin-bottom: 8px; }
+.doc-th { display: flex; align-items: center; gap: 6px; font-weight: 700; font-size: 12.5px; margin-bottom: 7px; }
+.doc-card { background: rgba(128, 128, 128, 0.07); border: 1px solid var(--line); border-radius: 10px; padding: 8px 9px; margin-top: 6px; }
+.doc-card.done { border-color: rgba(74, 222, 128, 0.45); background: rgba(34, 197, 94, 0.08); }
+.doc-card.act { border-color: var(--ac); background: rgba(244, 183, 64, 0.10); }
+.doc-card.lock { opacity: 0.65; }
+.doc-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.doc-top b { font-size: 12.5px; }
+.doc-tag { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; padding: 2px 6px; border-radius: 99px; background: var(--glass2); color: var(--mu); white-space: nowrap; }
+.doc-tag.ok { background: rgba(34, 197, 94, 0.22); color: #4ade80; }
+.doc-tag.run { background: var(--ac); color: #1a1205; }
+.doc-foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+.doc-cost { display: flex; flex-wrap: wrap; gap: 4px 7px; align-items: center; font-size: 11px; }
+.doc-foot button { padding: 4px 10px; font-size: 11.5px; }
+
+.trad-list { display: grid; gap: 7px; }
+.trad-card { background: var(--glass2); border: 1px solid var(--line); border-radius: 11px; padding: 8px 10px; }
+.trad-card.done { border-color: var(--ac); background: rgba(244, 183, 64, 0.10); }
+.trad-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.trad-head b { font-size: 12.5px; }
+.trad-goal { font-size: 11px; color: var(--mu); margin-top: 2px; }
+.trad-bonus { font-size: 11.5px; margin-top: 3px; font-weight: 600; color: var(--tx); }
+
+.rb .doc-lock { font-size: 10.5px; color: #f59e0b; font-weight: 600; }
+
+/* Dynamic Historical Events Modal */
+#ev {
+  position: fixed; inset: 0; z-index: 28; display: none; align-items: center; justify-content: center;
+  padding: 16px; background: rgba(5, 9, 14, 0.68); backdrop-filter: blur(8px);
+}
+#evc {
+  background: var(--glass); border: 1px solid var(--ac); box-shadow: var(--sh);
+  backdrop-filter: blur(20px); border-radius: 18px; padding: 22px; max-width: 480px; width: 100%;
+  max-height: 90vh; overflow: auto; animation: alin 0.28s ease;
+}
+.ev-kick { font-size: 11px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--ac); margin-bottom: 4px; }
+#evc h3 { margin: 0 0 8px; font-size: 21px; }
+#evc p { margin: 0 0 14px; font-size: 13.5px; line-height: 1.5; color: var(--tx); }
+.ev-choices { display: grid; gap: 8px; }
+.ev-btn { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; padding: 10px 13px; border-radius: 12px; width: 100%; }
+.ev-btn b { font-size: 13.5px; }
+.ev-btn small { font-size: 11.5px; color: var(--mu); }
+.ev-btn.pri small { color: rgba(26, 18, 5, 0.78); }

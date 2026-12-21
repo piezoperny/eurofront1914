@@ -102,10 +102,12 @@
       const victim = p.o;
       const counters = counterByProv[p.id] || 0;
       const baseRisk = s.mission === 'intel' ? 0.08 : s.mission === 'eco' ? 0.16 : 0.22;
-      const catchChance = Math.min(0.88, baseRisk + counters * 0.34);
+      const shadowBonus = EF.hasTrad && EF.hasTrad(victim, 'shadow') ? 0.15 : 0;
+      const catchChance = Math.min(0.92, baseRisk + counters * 0.34 + shadowBonus);
 
       if (Math.random() < catchChance) {
         G.spies.splice(i, 1);
+        if (EF.recStat) EF.recStat(victim, 'spyCaught', 1);
         EF.modRel(victim, s.o, -15);
         if (victim !== G.me && EF.DF[G.df].spy >= 0.35) {
           G.embargoes[victim] = G.embargoes[victim] || {};
@@ -130,6 +132,7 @@
       }
 
       // Mission succeeds
+      if (EF.recStat) EF.recStat(s.o, 'spyOk', 1);
       if (s.mission === 'intel') {
         if (s.o === G.me) {
           G.intel[p.id] = G.t + 3 * EF.DAY_T;

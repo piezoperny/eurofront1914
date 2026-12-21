@@ -47,6 +47,12 @@
     );
   };
 
+  EF.consDur = function (o, k, n) {
+    let dur = EF.CDUR[k](n);
+    if (k === 'wall' && EF.hasTrad && EF.hasTrad(o, 'siege')) dur *= 0.8;
+    return dur;
+  };
+
   EF.startCons = function (o, q, k) {
     if (!EF.canCons(o, q, k)) return false;
     const G = EF.G, n = EF.lv(q, k) + 1;
@@ -54,7 +60,7 @@
       if (r === 'g') G.g[o] -= v;
       else G.rs[o][r] -= v;
     });
-    q.cons = { k, n, st: G.t, end: G.t + EF.CDUR[k](n) };
+    q.cons = { k, n, st: G.t, end: G.t + EF.consDur(o, k, n) };
     G.dirty = 1;
     return true;
   };
@@ -62,6 +68,7 @@
   EF.canRecruit = function (o, p, k) {
     const G = EF.G;
     if (!p || p.o !== o || p.o0 === 'SEA' || p.q.length >= 8) return false;
+    if (EF.UNIT_DOC && EF.UNIT_DOC[k] && EF.hasDoc && !EF.hasDoc(o, EF.UNIT_DOC[k])) return false;
     if (p.ind < EF.T[k][5]) return false;
     if (k === 1 && (p.bar || 0) < 1) return false;       // Cavalry needs Barracks 1
     if (k === 6 && (p.inf || 0) < 2) return false;       // Railgun needs Rail (inf >= 2)
@@ -93,7 +100,7 @@
     Object.entries(EF.CST[j.k]).forEach(([r, n]) => (EF.G.rs[o][r] += n * 0.75));
   };
 
-  EF.slotsOf = p => 1 + (p.bar || 0) + (p.ind || 0);
+  EF.slotsOf = p => 1 + (p.bar || 0) + (p.ind || 0) + (EF.hasTrad && EF.hasTrad(p.o, 'mob') ? 1 : 0);
   EF.jobTime = (p, k) => {
     const morBoost = 0.85 + 0.25 * (p.st == null ? 1 : p.st); // High stability/morale speeds training slightly
     const bldBoost = k < 2 ? (1 + 0.25 * (p.bar || 0)) : (1 + 0.3 * (p.ind || 0));
@@ -147,17 +154,26 @@
     EF.RK.forEach(r => (R[r] = { p: 0, c: 0, ps: [], cs: {} }));
     const g = { p: 0, c: 0, ps: [], cs: {} };
     const am = o === G.me ? 1 : EF.DF[G.df].inc;
+    const resDocMul = EF.hasDoc && EF.hasDoc(o, 'war_bonds') ? 1.15 : 1;
+    const navalPortMul = EF.hasTrad && EF.hasTrad(o, 'naval') ? 1.25 : 1;
+    const armorOilMul = EF.hasDoc && EF.hasDoc(o, 'mob_armor') ? 0.8 : 1;
+    const spyUpkeepMul = EF.hasTrad && EF.hasTrad(o, 'shadow') ? (2 / 3) : 1;
 
     my.forEach(p => {
-      const pb = 1 + (p.port || 0) * 0.2;
+      const pb = 1 + (p.port || 0) * 0.2 * navalPortMul;
       const m = EF.bm(p) * EF.pm(p) * am * pb;
       const gp = p.v * EF.INC * m * 1.5 + (p.cap ? 1.5 * am : 0);
-      const rp = p.v * 0.3 * m * 1.5;
+      const rp = p.v * 0.3 * m * 1.5 * resDocMul;
       g.p += gp;
       g.ps.push([p.n + (p.cap ? ' ★' : ''), gp]);
       R[p.r].p += rp;
       R[p.r].ps.push([p.n + (p.v > 1 ? ' (2×)' : ''), rp]);
     });
+
+    if (EF.hasTrad && EF.hasTrad(o, 'bellig') && my.length) {
+      g.p += 2;
+      g.ps.push(['Belligerent Power prestige', 2]);
+    }
 
     const by = new Array(EF.U_LEN).fill(0);
     let n = 0;
@@ -172,8 +188,9 @@
         g.cs[`${t[0]} wages (${by[j]})`] = c;
         const ur = EF.UP_RES[j];
         if (ur) {
+          const isMech = j === 2 || j === 4 || j === 5;
           Object.entries(ur).forEach(([rk, val]) => {
-            const rc = by[j] * val;
+            const rc = by[j] * val * (isMech && rk === 'o' ? armorOilMul : 1);
             R[rk].c += rc;
             R[rk].cs[`${t[0]} upkeep (${by[j]})`] = (R[rk].cs[`${t[0]} upkeep (${by[j]})`] || 0) + rc;
           });
@@ -195,7 +212,7 @@
     if (aeroLv) { const ac = aeroLv * 0.15; R.o.c += ac; R.o.cs['Aerodromes (oil)'] = ac; }
     if (railLv) { const cc = railLv * 0.2; R.c.c += cc; R.c.cs['Railroad fuel (coal)'] = cc; }
     if (portLv) {
-      const fp = portLv * 0.4, gp = portLv * 0.3;
+      const fp = portLv * 0.4 * navalPortMul * resDocMul, gp = portLv * 0.3 * navalPortMul;
       R.f.p += fp; R.f.ps.push(['Port fisheries', fp]);
       g.p += gp; g.ps.push(['Port maritime commerce', gp]);
     }
@@ -204,7 +221,7 @@
     const spies = (G.spies || []).filter(s => s.o === o);
     if (spies.length) {
       let sc = 0;
-      spies.forEach(s => { sc += EF.SPY_COST[s.mission] || 0.8; });
+      spies.forEach(s => { sc += (EF.SPY_COST[s.mission] || 0.8) * spyUpkeepMul; });
       g.c += sc;
       g.cs[`Espionage network (${spies.length})`] = sc;
     }
@@ -241,7 +258,8 @@
     EF.NS.forEach(other => {
       if (other !== o && EF.mine(other).length && EF.isEmbargoed(o, other)) count++;
     });
-    return count * 0.08; // +8% buy surcharge / -8% sell penalty per embargoing power
+    const mul = EF.hasDoc && EF.hasDoc(o, 'war_bonds') ? 0.5 : 1;
+    return count * 0.08 * mul; // +8% buy surcharge / -8% sell penalty per embargoing power (-50% with War Bonds)
   };
 
   EF.quote = function (r, q, buy, o) {

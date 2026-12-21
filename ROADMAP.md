@@ -28,10 +28,10 @@
 
 ---
 
-## v13.0 — War Ministry: Doctrines, War Traditions & Historical Events
+## v13.0 — War Ministry: Doctrines, War Traditions & Historical Events *(Shipped)*
 
 ### 1. Minimalist Doctrine Research Tree (4 Tracks × 2 Tiers = 8 Techs)
-- Accessible from a dedicated **War Ministry** tab; **1 active research slot** at a time (costs Gold + matching strategic resource + research days, with historical-year cost discounts as 1915–1918 arrive).
+- Accessible from a dedicated **Ministry** tab; **1 active research slot** at a time (costs Gold + matching strategic resource + research days, with a campaign-day cost discount of **−5% every 30 days elapsed**, up to **−40%**).
 - **1914 Baseline Units (Available Day 1 via Buildings):** Infantry, Cavalry, Armored Car, Artillery, and Battleship.
 - **Doctrine-Gated Units & Tactical Upgrades:**
   - **Trench & Assault**
@@ -57,8 +57,8 @@ Passive national bonuses unlocked automatically by achieving transparent battlef
 6. **Master of Shadows** *(Complete 5 successful Spy missions or capture 2 enemy spies)* → **−33% spy daily upkeep** and **+15% counter-spy catch chance**.
 
 ### 3. Dynamic Historical Events (Lobby Toggle: `Dynamic` / `Off`)
-- Context-aware 1914–1918 dispatches and decision cards (e.g., *Christmas Truce*, *Lusitania & Unrestricted U-Boat Warfare*, *Arab Revolt*, *Russian Revolutionary Unrest*), keeping sandbox/FFA play completely optional via the pre-game lobby toggle.
-- AI integration in `EF.ai` to prioritize Doctrine tracks matching each Great Power's geography and resource profile.
+- Context- and campaign-day-driven WWI dispatches and decision cards (*The Shell Crisis*, *Patriotic War Bonds Drive*, *Truce in No-Man's-Land*, *Unrestricted U-Boat & Convoy Crisis*, *Intercepted Secret Telegram*, *Desert Revolt*, *Revolutionary Unrest*, *Frontline Epidemic*) that auto-pause until chosen, keeping sandbox/FFA play completely optional via the pre-game lobby toggle.
+- AI integration in `EF.ai` (`EF.aiResearch`) to prioritize Doctrine tracks matching each Great Power's geography and resource profile.
 
 ---
 

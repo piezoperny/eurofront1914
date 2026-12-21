@@ -16,6 +16,9 @@
       EF.M.reduce((s, m) => s + (m.t === p && EF.hostile(o, m.o) ? EF.pwr(m.u) : 0), 0);
     const front = my.filter(hn);
 
+    // 0. War Ministry Doctrine Research
+    if (EF.aiResearch) EF.aiResearch(o);
+
     // 1. Proactive AI Construction (including Aerodromes!)
     if (G.g[o] >= 35 && Math.random() > D.mis * 0.7) {
       const ip = bst(my.filter(p => p.ind < 2 && !hn(p)), p => (p.cap ? 6 : p.v) - p.ind * 2);

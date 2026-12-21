@@ -11,6 +11,11 @@
   EF.isPureAir = u => u[7] > 0 && u.every((x, j) => j === 7 || x === 0);
   EF.isConvoy = (u, isSea) => isSea && u.slice(0, 7).some(x => x > 0) && u[8] === 0 && u[9] === 0;
 
+  EF.airRange = function (o, aeroLv) {
+    const base = (aeroLv || 0) >= 2 ? EF.PRANGE2 : EF.PRANGE;
+    return base + (o && EF.hasDoc && EF.hasDoc(o, 'strat_bomb') ? 35 : 0);
+  };
+
   EF.RNG = function (u, src) {
     let r = 0;
     if (u[3] > 0) r = Math.max(r, EF.ARANGE);
@@ -18,7 +23,7 @@
     if (u[9] > 0) r = Math.max(r, EF.SRANGE);
     // Airplanes strike only when stationed at an Aerodrome province
     if (u[7] > 0 && src && !src.f && src.o0 !== 'SEA' && (src.aero || 0) >= 1) {
-      r = Math.max(r, src.aero >= 2 ? EF.PRANGE2 : EF.PRANGE);
+      r = Math.max(r, EF.airRange(src.o, src.aero));
     }
     return r;
   };
@@ -28,12 +33,15 @@
   const RND = 0.9;
   EF.hcol = v => (v > 0.66 ? '#4ade80' : v > 0.33 ? '#fbbf24' : '#f87171');
 
-  EF.pw = function (a, b, d, fw = 12) {
+  EF.pw = function (a, b, d, fw = 12, owner) {
     const s = EF.tot(b) || 1;
+    const uboatDoc = !d && owner && EF.hasDoc && EF.hasDoc(owner, 'uboat');
     const v = a.map((n, k) => {
       let stat = EF.T[k][d ? 3 : 2];
-      // Submarine 2x bonus vs Battleships [9] and Convoys
-      if (k === 8 && (b[9] > 0 || (b[8] === 0 && b[9] === 0 && EF.tot(b) > 0))) stat *= 1.6;
+      // Submarine bonus vs Battleships [9] and Convoys (+25% extra with U-Boat Wolfpacks doctrine)
+      if (k === 8 && (b[9] > 0 || (b[8] === 0 && b[9] === 0 && EF.tot(b) > 0))) {
+        stat *= uboatDoc ? 2.0 : 1.6;
+      }
       return [stat * (1 + 0.5 * (b[EF.B[k]] || 0) / s), n];
     }).sort((x, y) => y[0] - x[0]);
     let r = 0, left = fw;
@@ -211,7 +219,7 @@
       s: EF.spd(u, o), halted: false,
       path: path || [], waypoints: waypoints || [],
       stop: stop || null, kmax: kmax || 1,
-      hp, mo, autoFire: true, forced: false,
+      hp, mo, ent: 0, autoFire: true, forced: false,
       embark: null, coastK, embState, airHop: !!airHop
     });
   };
@@ -392,18 +400,18 @@
         v.add(m.f.id); v.add(m.t.id);
       }
     });
-    // Airplane & Aerodrome 190px recon radius (parity with PRANGE!)
+    // Airplane & Aerodrome recon radius (includes Strategic Bombing +35px)
     EF.SD.forEach(q => {
       const u = q.o === o ? q.u : q.al[o];
       if (u && u[7] > 0) {
-        const rad = (q.aero || 0) >= 2 ? EF.PRANGE2 : EF.PRANGE;
+        const rad = EF.airRange(o, q.aero || 0);
         EF.SD.forEach(r => { if (EF.dist(q, r) <= rad) v.add(r.id); });
       }
     });
     EF.M.forEach(m => {
       if (m.o === o && m.u[7] > 0) {
-        const q2 = EF.armyPos(m);
-        EF.SD.forEach(r => { if (Math.hypot(r.x - q2.x, r.y - q2.y) <= EF.PRANGE) v.add(r.id); });
+        const q2 = EF.armyPos(m), rad = EF.airRange(o, 1);
+        EF.SD.forEach(r => { if (Math.hypot(r.x - q2.x, r.y - q2.y) <= rad) v.add(r.id); });
       }
     });
     // Intelligence spy reveals for player
@@ -429,8 +437,8 @@
     // Revealed if inside viewer's Airplane/Aerodrome recon or fighting
     const spottedByAir = EF.SD.some(q => {
       const u = q.o === viewer ? q.u : q.al[viewer];
-      return u && u[7] > 0 && Math.hypot(q.x - pos.x, q.y - pos.y) <= ((q.aero || 0) >= 2 ? EF.PRANGE2 : EF.PRANGE);
-    }) || EF.M.some(a => a.o === viewer && a.u[7] > 0 && Math.hypot(EF.armyPos(a).x - pos.x, EF.armyPos(a).y - pos.y) <= EF.PRANGE);
+      return u && u[7] > 0 && Math.hypot(q.x - pos.x, q.y - pos.y) <= EF.airRange(viewer, q.aero || 0);
+    }) || EF.M.some(a => a.o === viewer && a.u[7] > 0 && Math.hypot(EF.armyPos(a).x - pos.x, EF.armyPos(a).y - pos.y) <= EF.airRange(viewer, 1));
     return !spottedByAir;
   };
 
@@ -708,10 +716,15 @@
       t.hp = b.ah; t.mo = b.am;
     }
 
+    const hadWalls = (t.walls || 0) > 0;
     EF.setProvOwner(t, no);
-    t.bt = null; t.cons = null; G.dirty = 1; G.dh = '';
+    t.bt = null; t.cons = null; t.ent = 0; G.dirty = 1; G.dh = '';
     if (sea) EF.normalizeSea(t);
     if (!sea) {
+      if (!b.reb && EF.recStat) {
+        if (hadWalls) EF.recStat(no, 'fortCap', 1);
+        if (t.cap) EF.recStat(no, 'capCap', 1);
+      }
       t.st = b.reb ? 0.5 : (t.o0 === no ? 0.55 : 0.18);
       t.walls = 0;
       t.ind = Math.max(0, t.ind - 1);
@@ -790,13 +803,18 @@
       if (!an) { loseAtt(b); return; }
       if (!dn) { takeProv(b); return; }
       const seaZone = t.o0 === 'SEA', attCv = EF.isConvoy(b.au, seaZone), defCv = EF.isConvoy(du, seaZone);
+      const stormActive = !seaZone && EF.hasDoc && EF.hasDoc(b.ao, 'storm') && b.au[0] > 0 && b.au[3] > 0;
+      const effWalls = stormActive ? Math.max(0, (t.walls || 0) - 1) : (t.walls || 0);
       const bkw = Math.min(0.85, (b.au[3] * 0.5 + b.au[4] * 0.7 + b.au[5] + b.au[6] * 0.8) / an);
-      const wf = 1 + 0.4 * (t.walls || 0) * (1 - bkw), fwD = 10 + 2 * (t.walls || 0);
+      const wf = 1 + 0.4 * effWalls * (1 - bkw), fwD = 10 + 2 * effWalls;
       const oilPenaltyA = G.rs[b.ao] && G.rs[b.ao].o <= 0 ? 0.78 : 1;
       const oilPenaltyD = G.rs[t.o] && G.rs[t.o].o <= 0 ? 0.78 : 1;
+      const stormMul = stormActive ? 1.15 : 1;
+      const siegeMul = !seaZone && (t.walls || 0) > 0 && EF.hasTrad && EF.hasTrad(b.ao, 'siege') ? 1.20 : 1;
+      const entMul = !seaZone ? (1 + 0.25 * (t.ent || 0)) : 1;
 
-      let A = Math.max(0.1, EF.pw(b.au, du, 0) * EF.eff(b.ah, b.am) * oilPenaltyA * rnd());
-      let Dd = Math.max(0.1, EF.pw(du, b.au, 1, fwD) * wf * 1.2 * EF.eff(t.hp, t.mo) * oilPenaltyD * rnd());
+      let A = Math.max(0.1, EF.pw(b.au, du, 0, 12, b.ao) * EF.eff(b.ah, b.am) * oilPenaltyA * stormMul * siegeMul * rnd());
+      let Dd = Math.max(0.1, EF.pw(du, b.au, 1, fwD, t.o) * wf * entMul * 1.2 * EF.eff(t.hp, t.mo) * oilPenaltyD * rnd());
       if (attCv) { A *= 0.25; Dd *= 2.5; }
       if (defCv) { Dd *= 0.25; A *= 2.5; }
 
@@ -827,6 +845,16 @@
       });
       b.defLosses = (b.defLosses || 0) + resD.killed;
       Object.entries(resD.byO).forEach(([o, cnt]) => addCas(o, cnt));
+      if (EF.recStat) {
+        if (resD.killed > 0) {
+          EF.recStat(b.ao, 'kills', resD.killed);
+          if (seaZone || defCv) EF.recStat(b.ao, 'navalKills', resD.killed);
+        }
+        if (resA.killed > 0) {
+          EF.recStat(t.o, 'kills', resA.killed);
+          if (seaZone || attCv) EF.recStat(t.o, 'navalKills', resA.killed);
+        }
+      }
 
       const ra = Math.min(2, Dd / A), rd = Math.min(2, A / Dd);
       b.ah = Math.max(0.2, b.ah - 0.03 * ra);
@@ -843,8 +871,10 @@
       if (!EF.M.includes(a) || !EF.M.includes(c)) { endField(b); return; }
       const sea1 = a.f.o0 === 'SEA' || a.t.o0 === 'SEA', sea2 = c.f.o0 === 'SEA' || c.t.o0 === 'SEA';
       const cv1 = EF.isConvoy(a.u, sea1), cv2 = EF.isConvoy(c.u, sea2);
-      let A = Math.max(0.1, EF.pw(a.u, c.u, 0) * EF.eff(a.hp, a.mo) * rnd());
-      let C = Math.max(0.1, EF.pw(c.u, a.u, 0) * EF.eff(c.hp, c.mo) * rnd());
+      const ent1 = !sea1 ? (1 + 0.25 * (a.ent || 0)) : 1;
+      const ent2 = !sea2 ? (1 + 0.25 * (c.ent || 0)) : 1;
+      let A = Math.max(0.1, EF.pw(a.u, c.u, 0, 12, a.o) * ent1 * EF.eff(a.hp, a.mo) * rnd());
+      let C = Math.max(0.1, EF.pw(c.u, a.u, 0, 12, c.o) * ent2 * EF.eff(c.hp, c.mo) * rnd());
       if (cv1) { A *= 0.25; C *= 2.5; }
       if (cv2) { C *= 0.25; A *= 2.5; }
       const fa = frontComp(a.u, c.u, 0, 12), fc = frontComp(c.u, a.u, 0, 12);
@@ -855,6 +885,16 @@
       const resFA = casualties([{ o: a.o, u: a.u }], fa, ca);
       const resFC = casualties([{ o: c.o, u: c.u }], fc, cc);
       addCas(a.o, resFA.killed); addCas(c.o, resFC.killed);
+      if (EF.recStat) {
+        if (resFC.killed > 0) {
+          EF.recStat(a.o, 'kills', resFC.killed);
+          if (sea2 || cv2) EF.recStat(a.o, 'navalKills', resFC.killed);
+        }
+        if (resFA.killed > 0) {
+          EF.recStat(c.o, 'kills', resFA.killed);
+          if (sea1 || cv1) EF.recStat(c.o, 'navalKills', resFA.killed);
+        }
+      }
       const ra = Math.min(2, C / A), rc = Math.min(2, A / C);
       a.hp = Math.max(0.2, a.hp - 0.03 * ra); a.mo = Math.max(0.05, Math.min(1, a.mo - 0.035 * ra + 0.012));
       c.hp = Math.max(0.2, c.hp - 0.03 * rc); c.mo = Math.max(0.05, Math.min(1, c.mo - 0.035 * rc + 0.012));
@@ -982,7 +1022,7 @@
     G.t += dt;
     const dayDt = dt / EF.DAY_T;
 
-    // Daily rollover: Spies + Newspaper Surveys + Expired Market Orders
+    // Daily rollover: Spies + Newspaper Surveys + Expired Market Orders + Historical Events
     const curDay = EF.dayNum(G.t);
     if (curDay > (G.lastDay ?? -1)) {
       G.lastDay = curDay;
@@ -992,9 +1032,11 @@
           G.lastSurveyDay = curDay;
           if (EF.publishDailySurvey) EF.publishDailySurvey(curDay);
         }
+        if (EF.checkDailyEvents) EF.checkDailyEvents(curDay);
       }
       if (G.mktOrders) G.mktOrders = G.mktOrders.filter(x => x.exp > G.t);
     }
+    if (EF.tickMinistry) EF.tickMinistry();
 
     // Ranged Bombardment (AI & Player)
     const checkShoot = (s, army) => {
@@ -1032,11 +1074,12 @@
       }
       if (tx != null && ty != null) {
         const d = Math.hypot(tx - sp.x, ty - sp.y);
-        const airRange = !army && (s.aero || 0) >= 2 ? EF.PRANGE2 : EF.PRANGE;
+        const airRange = !army ? EF.airRange(o, s.aero || 0) : EF.PRANGE;
+        const airDmg = !army && (s.aero || 0) >= 1 && d <= airRange ? u[7] * 1.2 : 0;
         const dmg =
           (d <= EF.ARANGE ? u[3] * 1.6 : 0) +
           (d <= EF.RRANGE ? u[6] * 2.6 : 0) +
-          (!army && (s.aero || 0) >= 1 && d <= airRange ? u[7] * 1.2 : 0) +
+          airDmg +
           (d <= EF.SRANGE ? u[9] * 1.6 : 0);
         if (dmg > 0) {
           const reloadMul = !army && (s.aero || 0) >= 2 && u[7] > 0 ? 0.77 : 1;
@@ -1044,7 +1087,7 @@
           EF.BOMBS.push({
             f: { x: sp.x, y: sp.y, o }, t: { x: tx, y: ty },
             tp, a: tp ? null : targetId, st: G.t, et: G.t + 0.9, dmg,
-            air: !army && u[7] > 0 && d > EF.ARANGE
+            air: airDmg > 0 && airDmg >= dmg * 0.5
           });
           EF.fxAdd('muzzle', sp.x, sp.y);
         }
@@ -1064,19 +1107,71 @@
       }
     }
 
-    // Resolve incoming shells
+    // Helper: check if defender (or ally) has an Airplane within range to intercept an incoming air raid
+    const findInterceptor = (defO, tx, ty) => {
+      if (!defO || defO === 'NE' || defO === 'SEA') return null;
+      for (let j = 0; j < EF.SD.length; j++) {
+        const q = EF.SD[j];
+        if (q.o0 === 'SEA' || (q.aero || 0) < 1 || q.u[7] <= 0) continue;
+        const friendly = q.o === defO || (EF.R[defO] && EF.R[defO][q.o] === 'ally');
+        if (!friendly || !EF.hasDoc || !EF.hasDoc(q.o, 'aviation')) continue;
+        if (Math.hypot(q.x - tx, q.y - ty) <= EF.airRange(q.o, q.aero)) return q;
+      }
+      return null;
+    };
+
+    // Resolve incoming shells & air raids
     for (let i = EF.BOMBS.length - 1; i >= 0; i--) {
       const b = EF.BOMBS[i];
       if (G.t >= b.et) {
+        let dmg = b.dmg;
         if (b.tp) {
-          EF.applyDmg(b.tp, b.dmg);
+          const defO = b.tp.o;
+          if (b.air) {
+            const ic = findInterceptor(defO, b.t.x, b.t.y);
+            if (ic) {
+              dmg *= 0.5;
+              EF.fxAdd('intercept', b.t.x, b.t.y, null, ic.x, ic.y);
+              if (defO === G.me || b.f.o === G.me) EF.log(`Fighters from ${ic.n} intercepted the air raid (−50% dmg)!`);
+            }
+          }
+          const before = EF.tot(b.tp.u);
+          EF.applyDmg(b.tp, dmg);
+          const killed = Math.max(0, before - EF.tot(b.tp.u));
+          if (killed > 0 && EF.recStat) {
+            EF.recStat(b.f.o, 'kills', killed);
+            if (b.tp.o0 === 'SEA') EF.recStat(b.f.o, 'navalKills', killed);
+          }
+          // Strategic Bombing Tier II: air raids can damage enemy Industry or Railways
+          if (b.air && b.tp.o0 !== 'SEA' && EF.hasDoc && EF.hasDoc(b.f.o, 'strat_bomb') && Math.random() < 0.25) {
+            const targets = [];
+            if ((b.tp.ind || 0) > 0) targets.push('ind');
+            if ((b.tp.inf || 0) >= 2) targets.push('inf');
+            if (targets.length) {
+              const bk = targets[(Math.random() * targets.length) | 0];
+              b.tp[bk] = Math.max(0, b.tp[bk] - 1);
+              if (b.f.o === G.me || defO === G.me) {
+                EF.log(`Strategic bombing damaged ${bk === 'ind' ? 'Industry' : 'Railway'} in ${b.tp.n}!`);
+              }
+            }
+          }
           if (b.tp.o0 === 'SEA') EF.normalizeSea(b.tp);
-          if (b.f.o === G.me || b.tp.o === G.me) EF.log(`Bombardment struck ${b.tp.n}!`);
+          if (b.f.o === G.me || b.tp.o === G.me) EF.log(`${b.air ? 'Air raid' : 'Bombardment'} struck ${b.tp.n}!`);
         } else {
           const m = EF.M.find(a => String(a.id) === String(b.a));
           if (m) {
-            let l = b.dmg;
-            if (EF.isConvoy(m.u, m.f.o0 === 'SEA' || m.t.o0 === 'SEA')) l *= 2.5;
+            if (b.air) {
+              const ic = findInterceptor(m.o, b.t.x, b.t.y);
+              if (ic) {
+                dmg *= 0.5;
+                EF.fxAdd('intercept', b.t.x, b.t.y, null, ic.x, ic.y);
+              }
+            }
+            const before = EF.tot(m.u);
+            const isSeaM = m.f.o0 === 'SEA' || m.t.o0 === 'SEA';
+            const isCv = EF.isConvoy(m.u, isSeaM);
+            let l = dmg;
+            if (isCv) l *= 2.5;
             m.u = m.u.map((x, j) => {
               const k = Math.min(x, Math.floor(l / EF.T[j][3]));
               l -= k * EF.T[j][3];
@@ -1088,6 +1183,11 @@
                 const idx = m.u.findIndex(x => x > 0);
                 if (idx >= 0) { m.u[idx]--; m.hp = 0.65; }
               }
+            }
+            const killed = Math.max(0, before - EF.tot(m.u));
+            if (killed > 0 && EF.recStat) {
+              EF.recStat(b.f.o, 'kills', killed);
+              if (isSeaM || isCv) EF.recStat(b.f.o, 'navalKills', killed);
             }
             if (!EF.tot(m.u)) {
               EF.M.splice(EF.M.indexOf(m), 1);
@@ -1142,7 +1242,8 @@
       const m = EF.M[i];
       if (m.embState === 'marching' && m.coastK != null && m.k >= m.coastK) {
         m.k = m.coastK; m.halted = true; m.embState = 'embarking'; m.coastK = null;
-        const dur = (m.f.port >= 2) ? 1.8 : (m.f.port === 1) ? 3.2 : 7.5;
+        let dur = (m.f.port >= 2) ? 1.8 : (m.f.port === 1) ? 3.2 : 7.5;
+        if (EF.hasTrad && EF.hasTrad(m.o, 'naval')) dur *= 0.65;
         m.embark = { end: G.t + dur, max: dur, port: m.f.port || 0 };
         if (m.o === G.me) EF.log(`Troops from ${m.f.n} began embarkation (${m.embark.port ? 'naval port' : 'beach'}).`);
         EF.fxAdd('water', EF.armyPos(m).x, EF.armyPos(m).y);
@@ -1155,6 +1256,7 @@
         }
       }
       if (!m.halted) {
+        m.ent = 0;
         const fmMul = m.forced ? 1.5 : 1;
         if (m.forced) {
           m.mo = Math.max(0.1, m.mo - 0.045 * dayDt);
@@ -1201,18 +1303,21 @@
       if (b && G.t >= b.nt) { b.nt = G.t + RND; round(b); }
     }
 
-    // Province ticks, production, healing & stability
+    // Province ticks, production, healing, entrenchment & stability
     EF.SD.forEach(q => {
       if (q.o0 === 'SEA') {
         if (!EF.BT.some(b => b.p === q)) {
+          const vetMul = EF.hasTrad && EF.hasTrad(q.o, 'veterans') ? 1.15 : 1;
           q.hp = Math.min(1, q.hp + 0.015 * dayDt);
-          q.mo = Math.min(1, q.mo + 0.025 * dayDt);
+          q.mo = Math.min(1, q.mo + 0.025 * dayDt * vetMul);
         }
         return;
       }
       if (q.o !== 'NE') EF.runQ(q);
       if (EF.BT.some(b => b.p === q)) return;
       const sh = G.shortages[q.o] || {};
+      const vetMul = EF.hasTrad && EF.hasTrad(q.o, 'veterans') ? 1.15 : 1;
+      const belMul = EF.hasTrad && EF.hasTrad(q.o, 'bellig') ? 1.20 : 1;
       if (q.o !== 'NE' && !sh.f) {
         q.ap += dt * EF.autoRate(q);
         if (q.ap >= 1) {
@@ -1224,15 +1329,21 @@
           } else q.ap = 1;
         }
       }
+      if (EF.tot(q.u) > 0 && EF.hasDoc && EF.hasDoc(q.o, 'entrench')) {
+        q.ent = Math.min(1, (q.ent || 0) + dayDt / 2);
+      } else if (!EF.tot(q.u)) {
+        q.ent = 0;
+      }
       const canRepair = !sh.s && !sh.w;
       if (canRepair) q.hp = Math.min(1, q.hp + 0.018 * dayDt * (1 + (q.ind || 0) * 0.5));
-      if (!sh.f) q.mo = Math.min(1, q.mo + 0.03 * dayDt);
+      if (!sh.f) q.mo = Math.min(1, q.mo + 0.03 * dayDt * vetMul);
       const acBonus = 1 + Math.min(1.5, ((q.u[2] || 0) * 2 + EF.tot(q.u)) / 8);
-      const stMul = sh.g ? -0.03 : (canRepair ? 0.008 * acBonus : 0.004 * acBonus);
+      const stMul = sh.g ? -0.03 : (canRepair ? 0.008 * acBonus * belMul : 0.004 * acBonus * belMul);
       q.st = Math.max(0.1, Math.min(1, q.st + dayDt * stMul));
-      Object.values(q.alq).forEach(h => {
+      Object.entries(q.alq).forEach(([ao, h]) => {
+        const avMul = EF.hasTrad && EF.hasTrad(ao, 'veterans') ? 1.15 : 1;
         if (canRepair) h.hp = Math.min(1, h.hp + 0.01 * dayDt);
-        if (!sh.f) h.mo = Math.min(1, h.mo + 0.018 * dayDt);
+        if (!sh.f) h.mo = Math.min(1, h.mo + 0.018 * dayDt * avMul);
       });
       if (q.st < 0.3 && q.o !== 'NE' && Math.random() < dt * (0.3 - q.st) * 0.05) rebels(q);
     });
@@ -1240,11 +1351,16 @@
     EF.M.forEach(m => {
       if (m.fight || m.forced) return;
       const sh = G.shortages[m.o] || {};
+      const vetMul = EF.hasTrad && EF.hasTrad(m.o, 'veterans') ? 1.15 : 1;
+      const isSeaM = m.f.o0 === 'SEA' || m.t.o0 === 'SEA';
       if (m.halted) {
         if (!sh.s && !sh.w) m.hp = Math.min(1, m.hp + 0.01 * dayDt);
-        if (!sh.f) m.mo = Math.min(1, m.mo + 0.02 * dayDt);
+        if (!sh.f) m.mo = Math.min(1, m.mo + 0.02 * dayDt * vetMul);
+        if (!isSeaM && !m.embark && EF.hasDoc && EF.hasDoc(m.o, 'entrench')) {
+          m.ent = Math.min(1, (m.ent || 0) + dayDt / 2);
+        }
       } else if (!sh.f) {
-        m.mo = Math.min(1, m.mo + 0.006 * dayDt);
+        m.mo = Math.min(1, m.mo + 0.006 * dayDt * vetMul);
       }
     });
 
