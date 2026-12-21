@@ -77,13 +77,15 @@
     return [sx, sy, sx / k + EF.G.vx, sy / k + EF.G.vy];
   };
 
-  EF.mkDest = e => {
+  EF.mkDest = (e, id = '@') => {
     const A = EF.P[e.a], B = EF.P[e.b];
-    return (EF.P['@'] = {
-      id: '@', n: `a field position between ${A.n} and ${B.n}`,
+    const d = {
+      id: id || '@tmp', n: `a field position between ${A.n} and ${B.n}`,
       x: e.x, y: e.y, edge: { a: e.a, b: e.b, k: e.k },
       adj: [], o: 'NE', o0: 'FIELD', u: new Array(EF.U_LEN).fill(0), al: {}
-    });
+    };
+    if (id) EF.P[id] = d;
+    return d;
   };
 
   EF.actSet = function () {
@@ -280,7 +282,7 @@
     }
     if (bt && v) h += `<div class="note"><b>⚔ Battle in progress</b><small>Round ${bt.rounds} · ${EF.NATIONS[bt.ao][0]} ${EF.tot(bt.au)} vs ${EF.tot(EF.defU(p))} defenders</small></div>`;
     h += v
-      ? `<div class="sec">Garrison</div>${tiles(p.u)}${hmHTML(p.hp, p.mo)}` + al.map(([o, a]) => `<div class="sec">${o === G.me ? 'Your troops here' : EF.NATIONS[o][0] + (EF.R[p.o][o] === 'ally' ? ' · ally' : ' · pact')}</div>${tiles(a)}${hmHTML(EF.SH(p, o).hp, EF.SH(p, o).mo)}`).join('')
+      ? `<div class="sec">Garrison</div>${tiles(p.u)}${hmHTML(p.hp, p.mo)}` + al.map(([o, a]) => `<div class="sec">${o === G.me ? 'Your troops here' : EF.NATIONS[o][0] + (EF.R[p.o] && EF.R[p.o][o] === 'ally' ? ' · ally' : EF.R[p.o] && EF.R[p.o][o] === 'pact' ? ' · pact' : ' · neutral waters')}</div>${tiles(a)}${hmHTML(EF.SH(p, o).hp, EF.SH(p, o).mo)}`).join('')
       : '<div class="mu">No intelligence on forces here. Send an Airplane or Spy!</div>';
     return h;
   }
@@ -374,7 +376,7 @@
     EF.G.rt = rt;
     return rt
       ? [s.n, ...rt.map(i => EF.P[i].n), ...(t.edge ? ['<i>field position</i>'] : [])].join(' → ') + ` · ETA ~${Math.round(EF.etaS(s, rt, u))}s`
-      : '<span style="color:#f87171">No route: needs a pact/alliance, a Rail link (for Railguns), or an Aerodrome hop.</span>';
+      : '<span style="color:#f87171">No route: needs a pact/alliance, a Rail link (or Rail + Port at sea for Railguns), or an Aerodrome hop.</span>';
   }
 
   function abarUI() {
@@ -395,11 +397,11 @@
     if (mi && mi.o === G.me) {
       if (mi.fight) h = '<span class="mu">⚔ Engaged in battle</span>';
       else if (G.ma.size && G.tgtA) {
-        const t = G.tgtA.edge ? EF.mkDest({ ...G.tgtA.edge, x: G.tgtA.x, y: G.tgtA.y }) : EF.P[G.tgtA.id];
+        const t = G.tgtA.edge ? EF.mkDest({ ...G.tgtA.edge, x: G.tgtA.x, y: G.tgtA.y }, null) : EF.P[G.tgtA.id];
         h = B('btn-mamove', 'pri big', `▶ Move ${1 + G.ma.size} armies to ${t.n.split(' between')[0]}`) + B('btn-cancel', '', 'Cancel');
       } else {
         h = (mi.halted ? '<button data-army="resume" class="pri">▶ Resume</button>' : '<button data-army="halt">⏸ Halt</button>') +
-            '<button data-army="rev">↩ Turn back</button>' +
+            (mi.airHop ? '' : '<button data-army="rev">↩ Turn back</button>') +
             `<button data-army="forced" class="${mi.forced ? 'danger' : ''}" title="Forced March: +50% speed at HP/morale cost">⚡ ${mi.forced ? 'Forced ON' : 'Forced March'}</button>`;
         if (mi.waypoints && mi.waypoints.length) h += '<button data-army="clearwp">✕ Clear WP</button>';
         if (EF.tot(mi.u) > mi.u[3] + mi.u[6] + mi.u[9] && (mi.u[3] || mi.u[6] || mi.u[9])) h += B('btn-spfront', '', '⚔ Front line out');
@@ -595,12 +597,12 @@
           const list = [mi2, ...[...G.ma].map(id => EF.M.find(x => x.id === id)).filter(Boolean)];
           act = `<div class="note"><b>${list.length} armies selected</b></div>`;
           if (G.tgtA) {
-            const t = G.tgtA.edge ? EF.mkDest({ ...G.tgtA.edge, x: G.tgtA.x, y: G.tgtA.y }) : EF.P[G.tgtA.id];
+            const t = G.tgtA.edge ? EF.mkDest({ ...G.tgtA.edge, x: G.tgtA.x, y: G.tgtA.y }, null) : EF.P[G.tgtA.id];
             act += `<div class="sec">Move together to <b>${t.n}</b></div><label class="row"><input type="checkbox" id="sync" ${G.sync ? 'checked' : ''}> Arrive at the same time</label>`;
           } else act += '<div class="mu">Drag from any selected army to destination.</div>';
           act += '<div class="row" style="margin-top:6px"><button id="btn-mmerge">Merge selected</button></div>';
         } else {
-          act += `<div class="row">${mi2.halted ? '<button data-army="resume">Resume</button>' : '<button data-army="halt">Halt</button>'}<button data-army="rev">Turn back</button><button data-army="forced" class="${mi2.forced ? 'danger' : ''}">⚡ ${mi2.forced ? 'Forced ON' : 'Forced March'}</button>${mi2.waypoints && mi2.waypoints.length ? '<button data-army="clearwp">Clear WP</button>' : ''}</div><div class="mu">Drag to march, or hold <b>Shift</b> (or tap ⚑) to chain waypoints.</div>`;
+          act += `<div class="row">${mi2.halted ? '<button data-army="resume">Resume</button>' : '<button data-army="halt">Halt</button>'}${mi2.airHop ? '' : '<button data-army="rev">Turn back</button>'}<button data-army="forced" class="${mi2.forced ? 'danger' : ''}">⚡ ${mi2.forced ? 'Forced ON' : 'Forced March'}</button>${mi2.waypoints && mi2.waypoints.length ? '<button data-army="clearwp">Clear WP</button>' : ''}</div><div class="mu">Drag to march, or hold <b>Shift</b> (or tap ⚑) to chain waypoints.</div>`;
           if (EF.tot(mi2.u) > 1) {
             act += `<div class="sec" style="margin-top:10px">Split &amp; merge</div><div class="deploy">${EF.T.map((tt, i) => mi2.u[i] > 0 ? `<div class="dr2"><img src="${EF.SU[i]}" width="26" height="19"><span>${tt[0]}</span><input type="number" data-sp="${i}" value="${G.spl[i]}" min="0" max="${mi2.u[i]}"><button data-sp="${i}" data-spv="1">1</button><button data-sp="${i}" data-spv="half">½</button><button data-sp="${i}" data-spv="all">All</button></div>` : '').join('')}</div><div class="row"><button id="btn-split" class="pri">Split off</button><button id="btn-spfront">Detach front line</button></div>`;
           }
@@ -642,6 +644,103 @@
       return `<tr style="${o === G.me ? 'font-weight:700;' : ''}${s.prov ? '' : 'opacity:.45'}"><td>${i + 1}</td><td>${EF.fi(o, 16)} ${EF.NATIONS[o][0]}${st === 'ally' || st === 'pact' || st === 'war' ? ` <span class="mu">(${st})</span>` : ''}</td><td>${s.prov}</td><td>${s.inc.toFixed(1)}</td><td>${s.ind}</td><td>${k ? s.a.map((x, j) => x ? `<img src="${EF.SU[j]}" width="18" height="13">${x}` : '').join(' ') : '~' + Math.round(EF.tot(s.a) / 5) * 5}</td><td>${k ? s.pow : '~' + Math.round(s.pow / 10) * 10}</td><td><b>${k ? s.score : '~' + Math.round(s.score / 10) * 10}</b></td></tr>`;
     }).join('');
     $('sbt').innerHTML = `<table><tr><th>#</th><th>Nation</th><th>Prov.</th><th>Gold/day</th><th>Infra</th><th>Troops</th><th>Power</th><th>Score</th></tr>${rows}</table>`;
+  }
+
+  // Offline PWA state & non-interrupting update lifecycle
+  const PWA = (EF.PWA = {
+    prompt: null,
+    waiting: null,
+    ready: false,
+    reloading: false,
+    userAcceptedUpdate: false,
+    isStandalone: () =>
+      !!((window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone),
+    isIOS: () => /iphone|ipad|ipod/i.test((navigator && navigator.userAgent) || '')
+  });
+
+  function syncMenuBadge() {
+    const b = $('gmb');
+    if (b) b.innerHTML = PWA.waiting ? '☰<i id="ubadge">•</i>' : '☰';
+  }
+
+  function refreshPWAUI() {
+    syncMenuBadge();
+    if ($('gm') && $('gm').style.display === 'flex') gmUI();
+    if ($('ov') && $('ov').style.display === 'flex' && (!EF.G || !EF.G.over)) EF.menu();
+  }
+
+  EF.installPWA = async function () {
+    if (!PWA.prompt) return;
+    const ev = PWA.prompt;
+    PWA.prompt = null;
+    try {
+      await ev.prompt();
+      await ev.userChoice;
+    } catch (e) {}
+    refreshPWAUI();
+  };
+
+  EF.applyPWAUpdate = function () {
+    if (!PWA.waiting) return;
+    PWA.userAcceptedUpdate = true;
+    EF.saveNow();
+    PWA.waiting.postMessage({ type: 'SKIP_WAITING' });
+  };
+
+  function initPWA() {
+    addEventListener('beforeinstallprompt', e => {
+      e.preventDefault();
+      PWA.prompt = e;
+      refreshPWAUI();
+    });
+    addEventListener('appinstalled', () => {
+      PWA.prompt = null;
+      EF.log('Eurofront 1914 installed for offline play!');
+      refreshPWAUI();
+    });
+    if (navigator.storage && navigator.storage.persist) {
+      navigator.storage.persist().catch(() => {});
+    }
+    if (!('serviceWorker' in navigator) || !/^https?:$/.test(location.protocol)) return;
+
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (PWA.reloading || !PWA.userAcceptedUpdate) return;
+      PWA.reloading = true;
+      location.reload();
+    });
+
+    const onWaiting = worker => {
+      if (!worker || PWA.waiting === worker) return;
+      PWA.waiting = worker;
+      refreshPWAUI();
+      if (EF.G && !EF.G.over) {
+        EF.log('↻ Update available — open ☰ Menu to save & reload whenever ready.');
+      }
+    };
+
+    navigator.serviceWorker.register('./sw.js', { scope: './' }).then(reg => {
+      if (reg.active || navigator.serviceWorker.controller) {
+        PWA.ready = true;
+        refreshPWAUI();
+      }
+      if (reg.waiting && navigator.serviceWorker.controller) {
+        onWaiting(reg.waiting);
+      }
+      reg.addEventListener('updatefound', () => {
+        const nw = reg.installing;
+        if (!nw) return;
+        nw.addEventListener('statechange', () => {
+          if (nw.state === 'activated') {
+            PWA.ready = true;
+            refreshPWAUI();
+          } else if (nw.state === 'installed') {
+            if (navigator.serviceWorker.controller) onWaiting(nw);
+            else { PWA.ready = true; refreshPWAUI(); }
+          }
+        });
+      });
+      setInterval(() => { if (navigator.onLine) reg.update().catch(() => {}); }, 1800000);
+    }).catch(() => {});
   }
 
   EF.end = function (w, msg) {
@@ -717,8 +816,13 @@
     };
     const rows = EF.SLOTS.map(n => [n, EF.slotInfo(n)]).filter(([, i]) => i && !i.bad).sort((a, b) => b[1].at - a[1].at);
     const saved = rows.length ? '<div class="gh" style="margin-top:0">Saved games</div>' + rows.map(([n, i], j) => `<div class="row" style="margin-bottom:6px"><button class="${j ? '' : 'pri'}" onclick="EF.loadSlot('${n}')" style="width:100%;justify-content:flex-start;padding:10px 14px">▶ ${EF.SLN[n]} · ${EF.NATIONS[i.me][0]} · ${EF.dayStr(i.t)}</button></div>`).join('') + '<div style="height:12px"></div>' : '';
+    const pwaBadge = PWA.waiting
+      ? '<button onclick="EF.applyPWAUpdate()" class="pri" style="padding:5px 10px;font-size:12px">↻ Update Ready</button>'
+      : (PWA.prompt && !PWA.isStandalone()
+          ? '<button onclick="EF.installPWA()" class="pri" style="padding:5px 10px;font-size:12px">📲 Install App</button>'
+          : (PWA.isStandalone() || PWA.ready ? '<span class="chip">✓ Offline Ready</span>' : ''));
 
-    $('ovc').innerHTML = `<h2>Eurofront 1914 v12</h2>${saved}<p>Real-time grand strategy across Europe. Build Aerodromes, Railways, Ports &amp; Fortresses; deploy Armored Cars, Railguns &amp; U-Boats; run Espionage &amp; Stock Market Embargoes.</p>
+    $('ovc').innerHTML = `<div class="row" style="justify-content:space-between;align-items:center;margin-bottom:6px"><h2 style="margin:0">Eurofront 1914 <small style="display:inline;font-size:15px;color:var(--ac)">v12.1</small></h2>${pwaBadge}</div>${saved}<p>Real-time grand strategy across Europe. Build Aerodromes, Railways, Ports &amp; Fortresses; deploy Armored Cars, Railguns &amp; U-Boats; run Espionage &amp; Stock Market Embargoes.</p>
     <div class="row" style="margin-bottom:8px">
       <label class="mu">Theater <select id="maps">${Object.values(EF.MAPS).map(m => `<option value="${m.id}">${m.name}</option>`).join('')}</select></label>
       <label class="mu">Diplomacy <select id="alms"><option value="hist" selected>Historical (1914 Coalitions)</option><option value="ffa">Free for All</option></select></label>
@@ -755,10 +859,25 @@
       return `<div class="sl"><div><b>${EF.SLN[n]}</b><small>${info}</small></div><div class="bb">${btn}</div></div>`;
     }).join('');
     const seg = (v, l) => `<button data-g="road" data-s="${v}" class="${EF.OPT.roads === v ? 'on' : ''}">${l}</button>`;
-    $('gmt').innerHTML = `<div class="gh" style="margin-top:0">Save &amp; load</div>${sl}<div class="row" style="margin:8px 0 4px"><button data-g="exp">Export code</button><button data-g="imp">Import code</button></div>${GM.mode ? `<textarea id="gmta" ${GM.mode === 'exp' ? 'readonly' : ''} placeholder="Paste a save code here">${GM.txt}</textarea><div class="row" style="margin-top:6px">${GM.mode === 'exp' ? '<button data-g="copy">Copy</button>' : '<button data-g="impgo" class="pri">Load code</button>'}</div>` : ''}${GM.msg ? `<div class="mu" style="margin-top:8px">${GM.msg}</div>` : ''}<div class="gh">Roads</div><div class="seg" id="gseg">${seg('sub', 'Subtle')}${seg('hl', 'Selected')}${seg('all', 'Bright')}</div><div class="gh">Game</div><div class="row"><button data-g="help">How to play</button><button data-g="stats">Statistics</button><button data-g="quit" class="${GM.arm === 'quit' ? 'danger' : ''}">${GM.arm === 'quit' ? 'Quit?' : 'Main menu'}</button></div>`;
+    const updRow = PWA.waiting
+      ? `<div class="sl" style="outline:1px solid var(--ac);margin-bottom:10px"><div><b>↻ Update available</b><small>Autosaves your campaign and loads the new version</small></div><div class="bb"><button data-g="pwa-upd" class="pri">Update &amp; Reload</button></div></div>`
+      : '';
+    const pwaStatus = PWA.isStandalone()
+      ? '✓ Installed app · Works 100% offline'
+      : PWA.ready
+        ? (navigator.onLine === false ? '⚡ Offline mode active · All assets cached' : '✓ Cached for offline play')
+        : 'Browser mode';
+    const pwaBtn = (PWA.prompt && !PWA.isStandalone())
+      ? '<button data-g="pwa-inst" class="pri">📲 Install App</button>'
+      : '';
+    const iosHint = (!PWA.isStandalone() && !PWA.prompt && PWA.isIOS())
+      ? '<small style="margin-top:2px">On iOS Safari: tap Share → Add to Home Screen to install.</small>'
+      : '';
+    const pwaSec = `<div class="gh">Offline App</div><div class="sl"><div><b>Eurofront 1914 PWA</b><small>${pwaStatus}</small>${iosHint}</div><div class="bb">${pwaBtn}</div></div>`;
+    $('gmt').innerHTML = `${updRow}<div class="gh" style="margin-top:0">Save &amp; load</div>${sl}<div class="row" style="margin:8px 0 4px"><button data-g="exp">Export code</button><button data-g="imp">Import code</button></div>${GM.mode ? `<textarea id="gmta" ${GM.mode === 'exp' ? 'readonly' : ''} placeholder="Paste a save code here">${GM.txt}</textarea><div class="row" style="margin-top:6px">${GM.mode === 'exp' ? '<button data-g="copy">Copy</button>' : '<button data-g="impgo" class="pri">Load code</button>'}</div>` : ''}${GM.msg ? `<div class="mu" style="margin-top:8px">${GM.msg}</div>` : ''}${pwaSec}<div class="gh">Roads</div><div class="seg" id="gseg">${seg('sub', 'Subtle')}${seg('hl', 'Selected')}${seg('all', 'Bright')}</div><div class="gh">Game</div><div class="row"><button data-g="help">How to play</button><button data-g="stats">Statistics</button><button data-g="quit" class="${GM.arm === 'quit' ? 'danger' : ''}">${GM.arm === 'quit' ? 'Quit?' : 'Main menu'}</button></div>`;
   }
-  function gmOpen() { if (!EF.G) return; GM = { arm: null, txt: '', mode: '', msg: '', prevSp: EF.G.sp > 0 ? EF.G.sp : 0 }; if (GM.prevSp) EF.G.sp = 0; gmUI(); $('gm').style.display = 'flex'; }
-  function gmClose() { $('gm').style.display = 'none'; if (GM.prevSp && EF.G && !EF.G.over && EF.G.sp === 0) EF.G.sp = GM.prevSp; GM.prevSp = 0; }
+  function gmOpen() { if (!EF.G) return; GM = { arm: null, txt: '', mode: '', msg: '', prevSp: EF.G.sp > 0 ? EF.G.sp : 0 }; if (GM.prevSp) EF.G.sp = 0; gmUI(); $('gm').style.display = 'flex'; EF.ui(true); }
+  function gmClose() { $('gm').style.display = 'none'; if (GM.prevSp && EF.G && !EF.G.over && EF.G.sp === 0) EF.G.sp = GM.prevSp; GM.prevSp = 0; if (EF.G && !EF.G.over) EF.ui(true); }
   function gmAct(a, n) {
     const arm = () => { if (GM.arm !== a + n) { GM.arm = a + n; GM.msg = ''; gmUI(); return false; } GM.arm = null; return true; };
     if (a === 'save') { if (!EF.G || EF.G.over) return; if (EF.slotInfo(n) && !arm()) return; EF.saveSlot(n); GM.msg = `Saved to ${EF.SLN[n]}.`; GM.arm = null; }
@@ -768,6 +887,8 @@
     else if (a === 'imp') { GM.mode = 'imp'; GM.txt = ''; GM.msg = 'Paste code below.'; }
     else if (a === 'impgo') { const t = ($('gmta') && $('gmta').value) || GM.txt; GM.prevSp = 0; EF.importCode(t).catch(() => { GM.msg = 'Invalid code.'; gmUI(); }); return; }
     else if (a === 'copy') { navigator.clipboard && navigator.clipboard.writeText(GM.txt).then(() => { GM.msg = 'Copied!'; gmUI(); }); return; }
+    else if (a === 'pwa-inst') { EF.installPWA(); return; }
+    else if (a === 'pwa-upd') { EF.applyPWAUpdate(); return; }
     else if (a === 'road') { EF.OPT.roads = n; EF.sset(EF.SK('opt'), JSON.stringify(EF.OPT)); if (EF.G) EF.G.dirty = 1; }
     else if (a === 'help') { gmClose(); $('hp').style.display = 'flex'; return; }
     else if (a === 'stats') { gmClose(); sbUI(); $('sb').style.display = 'flex'; return; }
@@ -784,7 +905,7 @@
     $('rcb').innerHTML = EF.T.map((t, k) => `<button class="rb" data-r="${k}" title="${EF.DESC[k]}"><span class="t"><img src="${EF.SU[k]}" width="26" height="18">${t[0]}${t[5] ? `<small style="display:inline;margin-left:2px">Ind ${t[5]}</small>` : ''}</span><small>${EF.DESC[k]}</small><span class="cost">${EF.cs(k)} <span>⏱ ${Math.ceil(EF.TT[k] / EF.DAY_T)}d</span></span></button>`).join('');
     $('lg').innerHTML = EF.T.map((t, i) => `<span><img src="${EF.SU[i]}" width="20" height="14"> ${t[0]}</span>`).join('') + EF.RK.map(r => `<span>${EF.ri(r, 14)} ${EF.RNm[r]}</span>`).join('');
     $('mk').innerHTML = EF.RK.map(r => `<div class="mr"><span>${EF.ri(r, 18)}</span><b>${EF.RNm[r]}</b><span class="mu" id="ms-${r}"></span><span class="pc"><b id="mp-${r}"></b><svg id="sk-${r}" width="44" height="14" viewBox="0 0 44 14" style="color:var(--ac)"></svg></span><button data-mk="${r}" data-d="1" id="mb-${r}">Buy</button><button data-mk="${r}" data-d="-1" id="mc-${r}">Sell</button></div>`).join('');
-    $('hpt').innerHTML = `<h4>Controls &amp; Waypoints</h4><ul><li><b>March:</b> Drag from any province or army to any destination or link dot. Hold <b>Shift</b> (or tap <b>⚑</b>) while dragging/clicking to chain <b>Waypoints</b>.</li><li><b>Forced March (⚡):</b> +50% speed at daily HP/morale cost.</li><li><b>Map Modes:</b> Switch between Political, Morale, Diplomacy, and Resources in the bottom-left toolbar.</li></ul><h4>WWI Units &amp; Buildings</h4><ul><li><b>Armored Car:</b> Fast scout &amp; anti-air defense; calms unrest.</li><li><b>Railgun:</b> 240 px siege gun; moves only on Railways (Infra Lv 2) with Coal.</li><li><b>Aerodrome:</b> Required for Airplanes to strike (190 px) &amp; fly between bases.</li><li><b>Submarine:</b> Stealthed at sea unless spotted by Airplanes or fighting; lethal vs. Battleships &amp; Convoys.</li></ul><h4>Economy, Embargoes &amp; Espionage</h4><ul><li>Running out of <b>Food, Oil, Coal, Steel, Wood, or Gold</b> inflicts real penalties.</li><li>Use the <b>Stock Market</b> Order Board, impose <b>Trade Embargoes</b>, deploy <b>Spies</b>, and read <b>The Daily European</b>.</li></ul>`;
+    $('hpt').innerHTML = `<h4>Controls &amp; Waypoints</h4><ul><li><b>March:</b> Drag from any province or army to any destination or link dot. Hold <b>Shift</b> (or tap <b>⚑</b>) while dragging/clicking to chain <b>Waypoints</b>.</li><li><b>Forced March (⚡):</b> +50% speed at daily HP/morale cost.</li><li><b>Map Modes:</b> Switch between Political, Morale, Diplomacy, and Resources in the bottom-left toolbar.</li></ul><h4>WWI Units &amp; Buildings</h4><ul><li><b>Armored Car:</b> Fast scout &amp; anti-air defense; calms unrest.</li><li><b>Railgun:</b> 240 px siege gun; moves on Railways (Infra Lv 2) with Coal, or by sea between provinces that have both a Railway and a Naval Port.</li><li><b>Aerodrome:</b> Required for Airplanes to strike (190 px) &amp; fly between bases.</li><li><b>Submarine:</b> Stealthed at sea unless spotted by Airplanes or fighting; lethal vs. Battleships &amp; Convoys.</li></ul><h4>Economy, Embargoes &amp; Espionage</h4><ul><li>Running out of <b>Food, Oil, Coal, Steel, Wood, or Gold</b> inflicts real penalties.</li><li>Use the <b>Stock Market</b> Order Board, impose <b>Trade Embargoes</b>, deploy <b>Spies</b>, and read <b>The Daily European</b>.</li></ul>`;
 
     // Canvas pointer interactions
     cv.addEventListener('wheel', e => { if (!EF.G) return; e.preventDefault(); const [sx, sy] = toW(e); zoomAt(sx, sy, e.deltaY < 0 ? 1.18 : 1 / 1.18); }, { passive: false });
@@ -850,7 +971,7 @@
         } else if (hit.id === G.sel) { G.tgt = null; G.ms.clear(); G.tr.fill(0); }
         else { G.sel = hit.id; G.ms.clear(); G.ma.clear(); G.tgtA = null; G.tgt = null; G.tr.fill(0); G.sel_m = null; }
       } else if (g.fromA) {
-        const ed = EF.edgeAt(wx, wy), t = ed ? EF.mkDest(ed) : hit;
+        const ed = EF.edgeAt(wx, wy), t = ed ? EF.mkDest(ed, null) : hit;
         if (t) {
           G.sel = null; G.tgt = null; G.ms.clear();
           const multi = G.ma.size > 0 && (G.sel_m === g.fromA.id || G.ma.has(g.fromA.id));
@@ -875,7 +996,10 @@
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
       if (e.key === 'Escape') {
         const openModals = ['np', 'gm', 'sb', 'hp'].filter(id => $(id).style.display === 'flex');
-        if (openModals.length) { openModals.forEach(id => ($(id).style.display = 'none')); return; }
+        if (openModals.length) {
+          openModals.forEach(id => { if (id === 'gm') gmClose(); else $(id).style.display = 'none'; });
+          return;
+        }
         G.sel = null; G.tgt = null; G.sel_m = null; G.ms.clear(); G.ma.clear(); G.tgtA = null; G.tr.fill(0); G.dirty = 1; EF.ui(true);
         return;
       }
@@ -910,7 +1034,12 @@
       const ok = EF.publishCommunique(G.me, $('np-title').value, $('np-body').value, $('np-anon').checked, $('np-tgt').value);
       if (ok) { $('np-title').value = ''; $('np-body').value = ''; newsUI(); }
     };
-    ['sb', 'hp', 'np', 'gm'].forEach(id => $(id).addEventListener('click', e => { if (e.target === $(id)) $(id).style.display = 'none'; }));
+    ['sb', 'hp', 'np', 'gm'].forEach(id => $(id).addEventListener('click', e => {
+      if (e.target === $(id)) {
+        if (id === 'gm') gmClose();
+        else $(id).style.display = 'none';
+      }
+    }));
     $('hpb').onclick = () => { $('hp').style.display = 'flex'; };
     $('hpx').onclick = () => { $('hp').style.display = 'none'; };
     $('gmb').onclick = gmOpen; $('gmx').onclick = gmClose;
@@ -981,7 +1110,7 @@
       if (id === 'btn-spfront') { const m = EF.M.find(x => x.id === G.sel_m); if (m && m.o === G.me) { const n = EF.splitArmy(m, m.u.map((x, j) => (j === 3 || j === 6 || j === 9 ? 0 : x))); if (n) G.sel_m = n.id; } EF.ui(true); return; }
       if (id === 'btn-merge') { const m = EF.M.find(x => x.id === G.sel_m); if (m && m.o === G.me) EF.mergeNear(m, 22); EF.ui(true); return; }
       if (id === 'btn-mmerge') { const m = EF.M.find(x => x.id === G.sel_m); if (m) { [...G.ma].forEach(i => { const q = EF.M.find(x => x.id === i); if (q && !q.fight && !m.fight && EF.armyDist(q, m) <= 26) EF.mergeInto(m, q); }); G.tgtA = null; } EF.ui(true); return; }
-      if (id === 'btn-mamove' && G.tgtA) { const t = G.tgtA.edge ? EF.mkDest({ ...G.tgtA.edge, x: G.tgtA.x, y: G.tgtA.y }) : EF.P[G.tgtA.id]; multiArmyMove([G.sel_m, ...G.ma].map(i => EF.M.find(x => x.id === i)).filter(Boolean), t, G.sync); G.tgtA = null; G.ma.clear(); EF.ui(true); return; }
+      if (id === 'btn-mamove' && G.tgtA) { const t = G.tgtA.edge ? EF.mkDest({ ...G.tgtA.edge, x: G.tgtA.x, y: G.tgtA.y }, null) : EF.P[G.tgtA.id]; multiArmyMove([G.sel_m, ...G.ma].map(i => EF.M.find(x => x.id === i)).filter(Boolean), t, G.sync); G.tgtA = null; G.ma.clear(); EF.ui(true); return; }
       if (id === 'up-rest' && G.sel) { EF.restore(G.me, EF.P[G.sel]); EF.ui(true); return; }
       if (btn.dataset.val != null) { const idx = +btn.dataset.tr, p = EF.P[G.sel]; G.tr[idx] = btn.dataset.val === 'all' ? EF.stk(p, G.me)[idx] : btn.dataset.val === 'half' ? Math.floor(EF.stk(p, G.me)[idx] / 2) : Math.min(1, EF.stk(p, G.me)[idx]); EF.ui(true); return; }
       if (id === 'btn-mmode') { G.half = !G.half; EF.ui(true); return; }
@@ -1000,13 +1129,14 @@
         if (m && m.o === G.me) {
           const act = btn.dataset.army;
           if (act === 'halt') m.halted = true;
-          else if (act === 'resume') m.halted = false;
+          else if (act === 'resume') { if (!m.embark) m.halted = false; }
           else if (act === 'forced') m.forced = !m.forced;
           else if (act === 'clearwp') m.waypoints = [];
           else if (act === 'rev') {
+            if (m.airHop) { EF.log('Aircraft in flight cannot turn back mid-air.'); return; }
             [m.f, m.t] = [m.t, m.f]; m.k = 1 - m.k; m.halted = false;
             m.path = []; m.waypoints = []; m.stop = null; m.kmax = 1;
-            delete m.embark; m.coastK = null; m.embState = null;
+            if (EF.syncArmyEmbark) EF.syncArmyEmbark(m, true);
           }
           EF.ui(true); return;
         }
@@ -1023,20 +1153,20 @@
           if (of) { if (a === 'accept') { EF.set(me, of.from, of.type); EF.modRel(me, of.from, of.type === 'ally' ? 40 : 20); } G.offers.splice(+btn.dataset.i, 1); G.dh = ''; }
           EF.ui(true); return;
         }
-        if (a === 'war') { EF.war(me, o); EF.modRel(me, o, -60); return; }
-        if (a === 'break') { EF.set(me, o, 'peace'); EF.modRel(me, o, -30); return; }
-        if (a === 'embargo') { G.embargoes[me] = G.embargoes[me] || {}; G.embargoes[me][o] = true; EF.modRel(me, o, -15); G.dh = ''; EF.log(`Trade embargo imposed on ${EF.NATIONS[o][0]}.`); EF.ui(true); return; }
-        if (a === 'unembargo') { if (G.embargoes[me]) delete G.embargoes[me][o]; G.dh = ''; EF.log(`Trade embargo lifted on ${EF.NATIONS[o][0]}.`); EF.ui(true); return; }
-        if (a === 'denounce') { G.denounced[o] = true; G.cd[o] = G.t + 30; EF.modRel(me, o, -25); G.dh = ''; return; }
-        if (a === 'retract') { delete G.denounced[o]; EF.modRel(me, o, 15); G.dh = ''; return; }
+        if (a === 'war') { EF.war(me, o); EF.modRel(me, o, -60); EF.ui(true); return; }
+        if (a === 'break') { EF.set(me, o, 'peace'); EF.modRel(me, o, -30); EF.ui(true); return; }
+        if (a === 'embargo') { G.embargoes[me] = G.embargoes[me] || {}; G.embargoes[me][o] = true; EF.modRel(me, o, -15); G.dirty = 1; G.dh = ''; EF.log(`Trade embargo imposed on ${EF.NATIONS[o][0]}.`); EF.ui(true); return; }
+        if (a === 'unembargo') { if (G.embargoes[me]) delete G.embargoes[me][o]; G.dirty = 1; G.dh = ''; EF.log(`Trade embargo lifted on ${EF.NATIONS[o][0]}.`); EF.ui(true); return; }
+        if (a === 'denounce') { G.denounced[o] = true; G.cd[o] = G.t + 30; EF.modRel(me, o, -25); G.dh = ''; EF.ui(true); return; }
+        if (a === 'retract') { delete G.denounced[o]; EF.modRel(me, o, 15); G.dh = ''; EF.ui(true); return; }
         if (a === 'aid') {
           if (G.aidCd[o] > G.t) { EF.log('Wait before sending more aid.'); return; }
           if (G.g[me] < 40) { EF.log('Not enough gold.'); return; }
-          G.g[me] -= 40; G.g[o] += 40; G.aidCd[o] = G.t + 25; EF.modRel(me, o, 25); G.dh = ''; return;
+          G.g[me] -= 40; G.g[o] += 40; G.aidCd[o] = G.t + 25; EF.modRel(me, o, 25); G.dh = ''; EF.ui(true); return;
         }
         if (a === 'call') {
           const enemies = EF.NS.filter(e => EF.R[me][e] === 'war' && EF.R[o][e] !== 'war' && EF.mine(e).length);
-          enemies.forEach(e => EF.set(o, e, 'war')); EF.modRel(me, o, 15); G.dh = ''; return;
+          enemies.forEach(e => EF.war(o, e)); EF.modRel(me, o, 15); G.dh = ''; EF.ui(true); return;
         }
         if (a === 'reclaim' || a === 'demand') {
           if (G.cd[o] > G.t) { EF.log(`${EF.NATIONS[o][0]} won't discuss territory yet.`); return; }
@@ -1094,6 +1224,7 @@
 
   window.addEventListener('DOMContentLoaded', () => {
     initDOM();
+    initPWA();
     resize();
     EF.buildMap('europe1914');
     EF.menu();

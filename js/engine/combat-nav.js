@@ -49,16 +49,25 @@
   EF.canEnter = (o, p) => p.o === o || EF.hostile(o, p.o) || (EF.R[p.o] && (EF.R[p.o][o] === 'ally' || EF.R[p.o][o] === 'pact'));
 
   EF.stepOK = function (o, p, u, prevP) {
-    if (p.o0 === 'SEA') return true;
+    if (p.o0 === 'SEA') {
+      if (u[6] > 0 && prevP && prevP.o0 !== 'SEA') {
+        if ((prevP.inf || 0) < 2 || (prevP.port || 0) < 1) return false;
+      }
+      return true;
+    }
     if (EF.isPureNavy(u)) {
       // Pure naval fleets can enter friendly/allied coastal ports from sea, NEVER march overland between land provinces
       if (prevP && prevP.o0 !== 'SEA') return false;
       return p.coastal && (p.o === o || (EF.R[p.o] && EF.R[p.o][o] === 'ally'));
     }
-    // Railguns on land require Railway (inf >= 2) and Coal
-    if (u[6] > 0 && prevP && prevP.o0 !== 'SEA') {
-      if (Math.min(prevP.inf || 0, p.inf || 0) < 2) return false;
-      if (EF.G && EF.G.rs[o] && EF.G.rs[o].c <= 0) return false;
+    // Railguns require Railway (inf >= 2) + Coal overland, or Rail + Naval Port (port >= 1) when disembarking from sea
+    if (u[6] > 0 && prevP) {
+      if (prevP.o0 === 'SEA') {
+        if (!p.coastal || (p.inf || 0) < 2 || (p.port || 0) < 1) return false;
+      } else {
+        if (Math.min(prevP.inf || 0, p.inf || 0) < 2) return false;
+        if (EF.G && EF.G.rs[o] && EF.G.rs[o].c <= 0) return false;
+      }
     }
     return EF.canEnter(o, p);
   };
@@ -98,7 +107,7 @@
       let best = null;
       const { a, b, k } = t.edge;
       [[a, b, k], [b, a, 1 - k]].forEach(([x, y, kf]) => {
-        if (!(EF.linkType(a, b) === 'port' ? true : EF.stepOK(o, EF.P[y], u, EF.P[x]))) return;
+        if (!EF.stopOK(o, u, EF.P[x], EF.P[y])) return;
         const rt = x === f.id ? [] : EF.route(f, EF.P[x], u, o);
         if (!rt) return;
         rt.stop = { nb: y, k: kf };
@@ -146,7 +155,13 @@
     return path;
   };
 
-  EF.stopOK = (o, u, a, b) => (EF.linkType(a.id, b.id) === 'port' ? true : EF.stepOK(o, b, u, a));
+  EF.stopOK = (o, u, a, b) => {
+    if (EF.linkType(a.id, b.id) === 'port') {
+      if (u[6] > 0 && a.o0 !== 'SEA' && ((a.inf || 0) < 2 || (a.port || 0) < 1)) return false;
+      return true;
+    }
+    return EF.stepOK(o, b, u, a);
+  };
   EF.etaG = function (pts, u, o) {
     const sp = EF.spd(u, o);
     let t = 0;
@@ -182,6 +197,7 @@
     if (!EF.tot(u)) return;
     const H = EF.SH(p, o), hp = H.hp, mo = H.mo;
     u.forEach((x, j) => (sk[j] -= x));
+    if (p.o0 === 'SEA' && EF.normalizeSea) EF.normalizeSea(p);
     let coastK = null, embState = null;
     const hasLandOrAir = u.slice(0, 8).some(x => x > 0);
     // Only land/crated units embark at the shore; pure naval fleets sail immediately!
@@ -223,7 +239,7 @@
       else EF.addTo(t, m.o, u, m.hp, m.mo);
     } else if (m.waypoints && m.waypoints.length) {
       const wp = m.waypoints.shift();
-      const dest = wp.edge ? EF.mkDest(wp.edge) : EF.P[wp.id];
+      const dest = wp.edge ? EF.mkDest(wp.edge, null) : EF.P[wp.id];
       if (dest && dest.id !== t.id) {
         const rt = EF.route(t, dest, u, m.o);
         if (rt) { EF.dispatch(t, u.slice(), m.o, rt, m.waypoints.slice()); return; }
@@ -232,21 +248,46 @@
     }
   };
 
+  EF.syncArmyEmbark = function (m, rev) {
+    const hasLandOrAir = m.u.slice(0, 8).some(x => x > 0);
+    if (m.f.o0 !== 'SEA' && m.t.o0 === 'SEA' && hasLandOrAir && !m.airHop) {
+      const ck = EF.getCoastK(m.f, m.t);
+      const km = m.kmax || 1;
+      if (!rev && m.embState === 'embarking' && m.embark) {
+        if (km <= ck) {
+          delete m.embark; m.coastK = null; m.embState = null; m.halted = false;
+        } else {
+          m.halted = true;
+        }
+      } else if (m.k < ck - 1e-4) {
+        delete m.embark;
+        if (km > ck) { m.coastK = ck; m.embState = 'marching'; }
+        else { m.coastK = null; m.embState = null; }
+      } else {
+        delete m.embark; m.coastK = null; m.embState = 'done';
+      }
+    } else {
+      delete m.embark; m.coastK = null; m.embState = null;
+    }
+  };
+
   EF.planArmy = function (m, t) {
-    if (m.fight) return null;
+    if (m.fight || m.airHop) return null;
     const u = m.u, o = m.o, sp = EF.SPD * EF.spd(u, o) * EF.legMul(o, m.f, m.t, u);
     if (t.edge && ((t.edge.a === m.f.id && t.edge.b === m.t.id) || (t.edge.a === m.t.id && t.edge.b === m.f.id))) {
       const kt = t.edge.a === m.f.id ? t.edge.k : 1 - t.edge.k;
+      const rev = kt < m.k;
+      if (!EF.stopOK(o, u, rev ? m.t : m.f, rev ? m.f : m.t)) return null;
       return {
         e: Math.abs(kt - m.k) * m.d / sp,
         apply: () => {
-          if (kt < m.k) {
+          if (rev) {
             [m.f, m.t] = [m.t, m.f];
             m.k = 1 - m.k;
             m.kmax = 1 - kt;
           } else m.kmax = kt;
           m.halted = false; m.path = []; m.stop = null;
-          delete m.embark; m.coastK = null; m.embState = null;
+          EF.syncArmyEmbark(m, rev);
         }
       };
     }
@@ -268,11 +309,7 @@
           m.k = 1 - m.k;
         }
         m.kmax = 1; m.halted = false; m.path = [...b.rt]; m.stop = b.rt.stop || null;
-        delete m.embark; m.coastK = null; m.embState = null;
-        if (m.f.o0 !== 'SEA' && m.t.o0 === 'SEA' && u.slice(0, 8).some(x => x > 0) && !m.airHop) {
-          m.coastK = EF.getCoastK(m.f, m.t);
-          m.embState = 'marching';
-        }
+        EF.syncArmyEmbark(m, b.rev);
       }
     };
   };
@@ -280,6 +317,7 @@
   EF.orderArmy = function (m, t, appendWp) {
     const G = EF.G;
     if (m.fight) { if (m.o === G.me) EF.log('The army is engaged in battle.'); return false; }
+    if (m.airHop) { if (m.o === G.me) EF.log('Aircraft in flight cannot change course mid-air.'); return false; }
     if (appendWp) {
       m.waypoints = m.waypoints || [];
       const wp = t.edge ? { edge: { ...t.edge, x: t.x, y: t.y } } : { id: t.id };
@@ -288,7 +326,7 @@
       if (!m.halted) return true;
       // If halted, start moving toward first waypoint
       const first = m.waypoints.shift();
-      t = first.edge ? EF.mkDest(first.edge) : EF.P[first.id];
+      t = first.edge ? EF.mkDest(first.edge, null) : EF.P[first.id];
     } else {
       m.waypoints = [];
     }
@@ -403,36 +441,106 @@
     return G.vis.has(m.f.id) || G.vis.has(m.t.id);
   };
 
+  EF.normalizeSea = function (p) {
+    if (!p || p.o0 !== 'SEA') return;
+    if (p.o !== 'SEA' && p.al[p.o] && EF.tot(p.al[p.o]) > 0) {
+      const u = p.al[p.o], h = EF.SH(p, p.o);
+      delete p.al[p.o]; delete p.alq[p.o];
+      EF.addTo(p, p.o, u, h.hp, h.mo);
+    }
+    Object.keys(p.al).forEach(k => {
+      if (!EF.tot(p.al[k])) { delete p.al[k]; delete p.alq[k]; }
+    });
+    const hasBattle = EF.BT.some(b => b.kind === 'prov' && b.p === p);
+    if (!EF.tot(p.u) && !hasBattle) {
+      const rem = Object.keys(p.al).find(k => EF.tot(p.al[k]) > 0);
+      if (rem) {
+        const h = EF.SH(p, rem);
+        p.o = rem; p.u = p.al[rem].slice(); p.hp = h.hp; p.mo = h.mo;
+        delete p.al[rem]; delete p.alq[rem];
+      } else {
+        p.o = 'SEA'; p.hp = 1; p.mo = 1; p.bt = null;
+      }
+    }
+  };
+  EF.normalizeAllSeas = () => EF.SD.forEach(p => { if (p.o0 === 'SEA') EF.normalizeSea(p); });
+
   EF.expel = function () {
     EF.SD.forEach(p => {
+      if (p.o0 === 'SEA') {
+        EF.normalizeSea(p);
+        Object.keys(p.al).forEach(o => {
+          if (!p.al[o] || !EF.tot(p.al[o])) return;
+          const u = p.al[o], h = EF.SH(p, o);
+          if (EF.hostile(p.o, o)) {
+            delete p.al[o]; delete p.alq[o];
+            if (EF.tot(p.u) > 0) {
+              const eb = EF.BT.find(x => x.kind === 'prov' && x.p === p && (x.ao === o || (EF.R[x.ao] && EF.R[x.ao][o] === 'ally')));
+              if (eb) {
+                eb.stacks = eb.stacks || { [eb.ao]: { u: eb.au.slice(), hp: eb.ah, mo: eb.am } };
+                const an = EF.tot(eb.au), mn = EF.tot(u), nn = (an + mn) || 1;
+                eb.ah = (eb.ah * an + h.hp * mn) / nn;
+                eb.am = (eb.am * an + h.mo * mn) / nn;
+                eb.au = eb.au.map((x, j) => x + u[j]);
+                eb.contrib = eb.contrib || { [eb.ao]: an };
+                eb.contrib[o] = (eb.contrib[o] || 0) + EF.pwr(u);
+                if (!eb.stacks[o]) eb.stacks[o] = { u: u.slice(), hp: h.hp, mo: h.mo };
+                else {
+                  const s = eb.stacks[o], s0 = EF.tot(s.u), sn = (s0 + mn) || 1;
+                  s.hp = (s.hp * s0 + h.hp * mn) / sn;
+                  s.mo = (s.mo * s0 + h.mo * mn) / sn;
+                  s.u = s.u.map((x, j) => x + u[j]);
+                }
+              } else {
+                EF.BT.push({
+                  id: ++EF.bt_id, kind: 'prov', p, ao: o, au: u.slice(),
+                  ah: h.hp, am: h.mo, lead: null,
+                  nt: EF.G.t + 0.4, rounds: 0, contrib: { [o]: EF.pwr(u) },
+                  losses: { [o]: 0 }, stacks: { [o]: { u: u.slice(), hp: h.hp, mo: h.mo } }
+                });
+              }
+            } else {
+              p.o = o; p.u = u.slice(); p.hp = h.hp; p.mo = h.mo;
+            }
+          }
+        });
+        const co = Object.keys(p.al).filter(o => EF.tot(p.al[o]) > 0);
+        for (let i = 0; i < co.length; i++) {
+          for (let j = i + 1; j < co.length; j++) {
+            const a = co[i], b = co[j];
+            if (p.al[b] && EF.tot(p.al[b]) > 0 && EF.hostile(a, b)) {
+              const u = p.al[b], h = EF.SH(p, b);
+              const safe = p.adj.map(id => EF.P[id]).filter(q =>
+                (q.o0 === 'SEA' && !EF.hostile(b, q.o) && !Object.keys(q.al).some(k => EF.tot(q.al[k]) > 0 && EF.hostile(b, k))) ||
+                (q.o0 !== 'SEA' && q.coastal && q.o === b)
+              );
+              const dest = safe[0] || EF.SD.filter(q => q.o === b && q.o0 !== 'SEA' && q.coastal).sort((x, y) => EF.dist(x, p) - EF.dist(y, p))[0];
+              delete p.al[b]; delete p.alq[b];
+              if (dest) {
+                if (dest.o0 === 'SEA' && dest.o === 'SEA') dest.o = b;
+                EF.addTo(dest, b, u, h.hp, h.mo);
+              }
+            }
+          }
+        }
+        EF.normalizeSea(p);
+        return;
+      }
       Object.keys(p.al).forEach(o => {
         if (!EF.tot(p.al[o]) || ['ally', 'pact'].includes(EF.R[p.o][o])) return;
-        const u = p.al[o];
-        if (p.o0 === 'SEA') {
-          // If war breaks out in a shared sea zone, convert into an attacking naval/sea battle or push out
-          if (EF.hostile(p.o, o) && EF.tot(p.u) > 0) {
-            EF.BT.push({
-              id: ++EF.bt_id, kind: 'prov', p, ao: o, au: u.slice(),
-              ah: EF.SH(p, o).hp, am: EF.SH(p, o).mo, lead: null,
-              nt: EF.G.t + 0.4, rounds: 0, contrib: { [o]: EF.pwr(u) },
-              losses: { [o]: 0 }, stacks: { [o]: { u: u.slice(), hp: EF.SH(p, o).hp, mo: EF.SH(p, o).mo } }
-            });
-            p.al[o] = new Array(EF.U_LEN).fill(0);
-          }
-          return;
-        }
-        // Expelling from land: Ships go only to friendly coastal provinces (or adjacent sea), land units go to nearest friendly land
+        const u = p.al[o], hObj = EF.SH(p, o);
+        // Expelling from land: Ships go only to friendly coastal provinces, land units go to nearest friendly land
         const cands = EF.SD.filter(q => q.o === o && q.o0 !== 'SEA' && (!EF.isPureNavy(u) || q.coastal));
         const h = cands.sort((a, b) => EF.dist(a, p) - EF.dist(b, p))[0];
-        if (h) EF.addTo(h, o, u, EF.SH(p, o).hp, EF.SH(p, o).mo);
-        p.al[o] = new Array(EF.U_LEN).fill(0);
+        if (h) EF.addTo(h, o, u, hObj.hp, hObj.mo);
+        delete p.al[o]; delete p.alq[o];
       });
     });
   };
 
   EF.set = function (a, b, s) {
     EF.R[a][b] = EF.R[b][a] = s;
-    if (EF.G) { EF.G.dh = ''; EF.expel(); }
+    if (EF.G) { EF.G.dh = ''; EF.G.dirty = 1; EF.expel(); }
   };
 
   EF.war = function (a, b) {
@@ -523,21 +631,24 @@
     return fl;
   }
 
-  function casualties(stacks, fl, cas) {
+  function casualties(entries, fl, cas) {
     let killed = 0;
+    const byO = {};
     for (let c = 0; c < cas; c++) {
       const tf = EF.tot(fl);
       if (!tf) break;
       let r = Math.random() * tf, k = 0;
       while (k < EF.U_LEN - 1 && r >= fl[k]) { r -= fl[k]; k++; }
       fl[k]--;
-      const cand = stacks.filter(s => s[k] > 0);
+      const cand = entries.filter(e => e.u[k] > 0);
       if (cand.length) {
-        cand[(Math.random() * cand.length) | 0][k]--;
+        const pick = cand[(Math.random() * cand.length) | 0];
+        pick.u[k]--;
+        byO[pick.o] = (byO[pick.o] || 0) + 1;
         killed++;
       }
     }
-    return killed;
+    return { killed, byO };
   }
 
   const lossF = (a, b) => Math.min(0.42, Math.max(0.03, 0.13 * Math.pow(a / b, 0.8)));
@@ -551,6 +662,7 @@
   function loseAtt(b) {
     const t = b.p, i = EF.BT.indexOf(b);
     if (i >= 0) EF.BT.splice(i, 1);
+    if (t.o0 === 'SEA') EF.normalizeSea(t);
     if (b.reb) {
       t.st = Math.min(1, t.st + 0.12);
       if (t.o === EF.G.me) EF.log(`The garrison crushed the uprising in ${t.n}.`);
@@ -575,7 +687,7 @@
     }
     const no = winner;
     if (sea) {
-      Object.keys(t.al).forEach(k => { if (EF.R[old][k] === 'ally') { delete t.al[k]; delete t.alq[k]; } });
+      Object.keys(t.al).forEach(k => { if (EF.R[old] && EF.R[old][k] === 'ally') { delete t.al[k]; delete t.alq[k]; } });
     } else {
       t.al = {}; t.alq = {};
     }
@@ -598,6 +710,7 @@
 
     EF.setProvOwner(t, no);
     t.bt = null; t.cons = null; G.dirty = 1; G.dh = '';
+    if (sea) EF.normalizeSea(t);
     if (!sea) {
       t.st = b.reb ? 0.5 : (t.o0 === no ? 0.55 : 0.18);
       t.walls = 0;
@@ -666,10 +779,11 @@
     const G = EF.G;
     if (b.kind === 'prov') {
       const t = b.p;
-      if (t.o === b.ao || ['ally', 'pact'].includes(EF.R[t.o][b.ao])) {
+      if (t.o === b.ao || (EF.R[t.o] && ['ally', 'pact'].includes(EF.R[t.o][b.ao]))) {
         EF.addTo(t, b.ao, b.au, b.ah, b.am);
         const i = EF.BT.indexOf(b);
         if (i >= 0) EF.BT.splice(i, 1);
+        if (t.o0 === 'SEA') EF.normalizeSea(t);
         return;
       }
       const du = EF.defU(t), dn = EF.tot(du), an = EF.tot(b.au);
@@ -692,20 +806,27 @@
       if (attCv) ca = Math.min(EF.tot(b.au), Math.round(ca * 2.5));
       if (defCv) cd = Math.min(EF.tot(du), Math.round(cd * 2.5));
 
-      const attStacks = b.stacks ? Object.values(b.stacks).map(s => s.u) : [b.au];
-      const killedA = casualties(attStacks, fa, ca);
+      const attEntries = b.stacks
+        ? Object.entries(b.stacks).map(([o, s]) => ({ o, u: s.u }))
+        : [{ o: b.ao, u: b.au }];
+      const resA = casualties(attEntries, fa, ca);
       // Keep b.au synced with b.stacks
       if (b.stacks) {
         b.au = EF.sumU(Object.values(b.stacks).map(s => s.u));
       }
-      const defStacks = [t.u, ...Object.entries(t.al).filter(([o]) => EF.R[t.o][o] === 'ally').map(([, a]) => a)];
-      const killedD = casualties(defStacks, fd, cd);
+      const defEntries = [
+        { o: t.o, u: t.u },
+        ...Object.entries(t.al).filter(([o]) => EF.R[t.o] && EF.R[t.o][o] === 'ally').map(([o, a]) => ({ o, u: a }))
+      ];
+      const resD = casualties(defEntries, fd, cd);
 
       b.losses = b.losses || {};
-      b.losses[b.ao] = (b.losses[b.ao] || 0) + killedA;
-      b.defLosses = (b.defLosses || 0) + killedD;
-      addCas(b.ao, killedA);
-      addCas(t.o, killedD);
+      Object.entries(resA.byO).forEach(([o, cnt]) => {
+        b.losses[o] = (b.losses[o] || 0) + cnt;
+        addCas(o, cnt);
+      });
+      b.defLosses = (b.defLosses || 0) + resD.killed;
+      Object.entries(resD.byO).forEach(([o, cnt]) => addCas(o, cnt));
 
       const ra = Math.min(2, Dd / A), rd = Math.min(2, A / Dd);
       b.ah = Math.max(0.2, b.ah - 0.03 * ra);
@@ -731,9 +852,9 @@
       let cc = Math.max(1, Math.round(EF.tot(fc) * lossF(A, C)));
       if (cv1) ca = Math.min(EF.tot(a.u), Math.round(ca * 2.5));
       if (cv2) cc = Math.min(EF.tot(c.u), Math.round(cc * 2.5));
-      const ka = casualties([a.u], fa, ca);
-      const kc = casualties([c.u], fc, cc);
-      addCas(a.o, ka); addCas(c.o, kc);
+      const resFA = casualties([{ o: a.o, u: a.u }], fa, ca);
+      const resFC = casualties([{ o: c.o, u: c.u }], fc, cc);
+      addCas(a.o, resFA.killed); addCas(c.o, resFC.killed);
       const ra = Math.min(2, C / A), rc = Math.min(2, A / C);
       a.hp = Math.max(0.2, a.hp - 0.03 * ra); a.mo = Math.max(0.05, Math.min(1, a.mo - 0.035 * ra + 0.012));
       c.hp = Math.max(0.2, c.hp - 0.03 * rc); c.mo = Math.max(0.05, Math.min(1, c.mo - 0.035 * rc + 0.012));
@@ -746,6 +867,7 @@
 
   function arrive(m) {
     const G = EF.G, t = m.t, sea = t.o0 === 'SEA';
+    if (sea) EF.normalizeSea(t);
     const pa = EF.R[t.o] && ['ally', 'pact'].includes(EF.R[t.o][m.o]);
     const empty = sea && (t.o === 'SEA' || !EF.tot(EF.defU(t)));
 
@@ -753,7 +875,11 @@
     if (!sea && EF.hostile(m.o, t.o) && EF.hasNavy(m.u) && m.f.o0 === 'SEA') {
       const fleet = m.u.map((x, j) => (j === 8 || j === 9 ? x : 0));
       const land = m.u.map((x, j) => (j === 8 || j === 9 ? 0 : x));
-      if (EF.tot(fleet) > 0) EF.addTo(m.f, m.o, fleet, m.hp, m.mo);
+      if (EF.tot(fleet) > 0) {
+        if (m.f.o === 'SEA') m.f.o = m.o;
+        EF.addTo(m.f, m.o, fleet, m.hp, m.mo);
+        EF.normalizeSea(m.f);
+      }
       m.u = land;
       if (!EF.tot(m.u)) return;
     }
@@ -761,6 +887,7 @@
     if (t.o === m.o || pa || empty || (sea && !EF.hostile(m.o, t.o))) {
       if (empty) t.o = m.o;
       EF.addTo(t, m.o, m.u, m.hp, m.mo);
+      if (sea) EF.normalizeSea(t);
       EF.cont(m, t, m.u);
       return;
     }
@@ -768,13 +895,13 @@
 
     const b = EF.BT.find(x => x.kind === 'prov' && x.p === t && (x.ao === m.o || (EF.R[x.ao] && EF.R[x.ao][m.o] === 'ally')));
     if (b) {
+      b.stacks = b.stacks || { [b.ao]: { u: b.au.slice(), hp: b.ah, mo: b.am } };
       const an = EF.tot(b.au), mn = EF.tot(m.u), nn = (an + mn) || 1;
       b.ah = (b.ah * an + m.hp * mn) / nn;
       b.am = (b.am * an + m.mo * mn) / nn;
       b.au = b.au.map((x, j) => x + m.u[j]);
       b.contrib = b.contrib || { [b.ao]: an };
       b.contrib[m.o] = (b.contrib[m.o] || 0) + EF.pwr(m.u);
-      b.stacks = b.stacks || { [b.ao]: { u: b.au.slice(), hp: b.ah, mo: b.am } };
       if (!b.stacks[m.o]) b.stacks[m.o] = { u: m.u.slice(), hp: m.hp, mo: m.mo };
       else {
         const s = b.stacks[m.o], s0 = EF.tot(s.u), s1 = EF.tot(m.u), sn = (s0 + s1) || 1;
@@ -943,6 +1070,7 @@
       if (G.t >= b.et) {
         if (b.tp) {
           EF.applyDmg(b.tp, b.dmg);
+          if (b.tp.o0 === 'SEA') EF.normalizeSea(b.tp);
           if (b.f.o === G.me || b.tp.o === G.me) EF.log(`Bombardment struck ${b.tp.n}!`);
         } else {
           const m = EF.M.find(a => String(a.id) === String(b.a));
@@ -983,7 +1111,7 @@
         G.pend.splice(i, 1);
         if (q.army != null) {
           const m = EF.M.find(a => a.id === q.army);
-          if (m && !m.fight) EF.orderArmy(m, q.de ? EF.mkDest(q.de) : EF.P[q.to]);
+          if (m && !m.fight) EF.orderArmy(m, q.de ? EF.mkDest(q.de, null) : EF.P[q.to]);
         } else {
           const f = EF.P[q.from], sk = EF.stk(f, q.o), u = q.u.map((x, j) => Math.min(x, sk[j]));
           if (EF.tot(u)) EF.dispatch(f, u, q.o, q.rt);
@@ -1044,7 +1172,7 @@
             m.k = m.kmax; m.halted = true; m.park = G.t; m.kmax = 1; m.path = []; m.stop = null;
             if (m.waypoints && m.waypoints.length) {
               const wp = m.waypoints.shift();
-              const dest = wp.edge ? EF.mkDest(wp.edge) : EF.P[wp.id];
+              const dest = wp.edge ? EF.mkDest(wp.edge, null) : EF.P[wp.id];
               if (dest) EF.orderArmy(m, dest, false);
             } else if (m.o === G.me) EF.log('Army in position.');
           } else {

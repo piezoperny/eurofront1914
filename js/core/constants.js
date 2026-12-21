@@ -58,7 +58,7 @@
     'Siege guns (Ind 1). 100 px range, shreds Infantry & Fortresses.',
     'Fast armored breakthrough (Ind 1). Crushes Infantry & Armored Cars.',
     'Heavy siege tank (Ind 2). Ignores most fortress bonuses.',
-    'Extreme-range siege gun (Ind 2 + Rail). 240 px range; moves only on Rails.',
+    'Extreme-range siege gun (Ind 2 + Rail). 240 px range; moves on Rails (or by sea via Rail + Port).',
     'Air recon & strikes (Ind 2 + Aerodrome). 190 px range; flies between Aerodromes.',
     'Stealthed U-Boat (Ind 1 + Port 1). Invisible at sea; 2× vs. Battleships & Convoys.',
     'Capital warship (Ind 2 + Port 1). Escorts convoys, blockades, shells 95 px.'

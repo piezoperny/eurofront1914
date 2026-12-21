@@ -110,7 +110,10 @@
     const mode = G.mapMode || 'pol';
     EF.SD.forEach((p, k) => {
       if (p.o0 === 'SEA') return;
-      const sig = mode + ':' + p.o + ':' + (G.vis.has(p.id) ? '1' : '0') + ':' + (mode === 'mor' ? Math.round((p.st || 1) * 20) : '');
+      const dipExtra = mode === 'dip'
+        ? ((EF.R[G.me] && EF.R[G.me][p.o]) || 'peace') + (EF.isEmbargoed(G.me, p.o) ? ':e' : '')
+        : (mode === 'mor' ? String(Math.round((p.st ?? 1) * 20)) : '');
+      const sig = mode + ':' + p.o + ':' + (G.vis.has(p.id) ? '1' : '0') + ':' + dipExtra;
       if (ST[k] !== sig) {
         ST[k] = sig;
         dirty.add(k);

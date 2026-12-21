@@ -138,7 +138,8 @@
         h: m.halted, pa: m.path, wp: m.waypoints || [], st: m.stop, km: m.kmax,
         hp: m.hp, mo: m.mo, bt: m.bt || null, cd: m.cd || 0, pk: m.park || 0,
         fi: m.fight || null, re: !!m.resume, af: m.autoFire !== false,
-        fm: !!m.forced, eb: m.embark || null, ck: m.coastK ?? null, es: m.embState || null
+        fm: !!m.forced, eb: m.embark || null, ck: m.coastK ?? null, es: m.embState || null,
+        ah: !!m.airHop
       })),
       B: EF.BT.map(b => b.kind === 'prov'
         ? {
@@ -155,7 +156,8 @@
       })),
       PD: G.pend.map(q => ({
         at: q.at, o: q.o, from: q.from, u: q.u, army: q.army, de: q.de, to: q.to,
-        rt: q.rt ? [...q.rt] : undefined, rts: q.rt && q.rt.stop ? q.rt.stop : undefined
+        rt: q.rt ? [...q.rt] : undefined, rts: q.rt && q.rt.stop ? q.rt.stop : undefined,
+        ah: !!(q.rt && q.rt.airHop)
       }))
     };
   };
@@ -164,6 +166,8 @@
     const arr = (a, n) => Array.isArray(a) && (n == null || a.length === n);
     const uN = a => arr(a, EF.U_LEN) && a.every(x => Number.isFinite(x) && x >= 0);
     const nat = o => o === 'NE' || o === 'SEA' || EF.NS.includes(o);
+    const mapId = (d && d.G && d.G.mapId) || 'europe1914';
+    if (!EF.MAPS[mapId]) return false;
     if (!d || d.v !== 2 || d.n !== EF.SD.length || !d.G || !d.R || !arr(d.P, EF.SD.length) || !arr(d.M) || !arr(d.B) || !arr(d.PD)) return false;
     if (!EF.NS.includes(d.G.me) || !Number.isFinite(d.G.t) || !d.G.g || !d.G.rs || !d.G.px) return false;
     if (!d.P.every(q => q && nat(q.o) && uN(q.u) && q.al && typeof q.al === 'object' && arr(q.q))) return false;
@@ -203,7 +207,8 @@
       halted: m.h, path: m.pa, waypoints: m.wp || [], stop: m.st, kmax: m.km,
       hp: m.hp, mo: m.mo, bt: m.bt, cd: m.cd, park: m.pk, fight: m.fi,
       resume: m.re, autoFire: m.af !== false, forced: !!m.fm,
-      embark: m.eb || null, coastK: m.ck ?? null, embState: m.es || null
+      embark: m.eb || null, coastK: m.ck ?? null, embState: m.es || null,
+      airHop: !!m.ah
     }));
 
     EF.BT = d.B.map(b => b.k === 'p'
@@ -227,10 +232,11 @@
     EF.G.pend = d.PD.map(q => {
       const o = { at: q.at, o: q.o };
       ['from', 'u', 'army', 'de', 'to'].forEach(k => { if (q[k] !== undefined && q[k] !== null) o[k] = q[k]; });
-      if (q.rt) { const rt = [...q.rt]; if (q.rts) rt.stop = q.rts; o.rt = rt; }
+      if (q.rt) { const rt = [...q.rt]; if (q.rts) rt.stop = q.rts; if (q.ah) rt.airHop = true; o.rt = rt; }
       return o;
     });
     EF.M.forEach(m => { if (m.fight && !EF.BT.some(b => b.kind === 'field' && (b.m1 === m || b.m2 === m))) m.fight = null; });
+    if (EF.normalizeAllSeas) EF.normalizeAllSeas();
     if (EF.onGameLoaded) EF.onGameLoaded();
   };
 
@@ -239,8 +245,11 @@
       const raw = EF.sget(EF.SK(n));
       if (!raw) return null;
       const d = JSON.parse(raw);
-      if (d.v !== 2 || d.n !== EF.SD.length) return { bad: 1 };
-      return { me: d.G.me, t: d.G.t, at: d.at, d };
+      const mapId = (d && d.G && d.G.mapId) || 'europe1914';
+      const map = EF.MAPS[mapId];
+      const expectedN = map ? map.D.length : EF.SD.length;
+      if (d.v !== 2 || !map || d.n !== expectedN) return { bad: 1 };
+      return { me: d.G.me, t: d.G.t, at: d.at, mapId, d };
     } catch (e) { return null; }
   };
 

@@ -85,7 +85,7 @@ small { display: block; }
 @keyframes pulseShort { 0%, 100% { box-shadow: 0 0 0 1px rgba(239,68,68,.55); } 50% { box-shadow: 0 0 0 3px rgba(239,68,68,.85); background: rgba(220,38,38,.22); } }
 .rc.short { animation: pulseShort 1.4s infinite; }
 
-#nbadge:not(:empty), #dbadge:not(:empty) {
+#nbadge:not(:empty), #dbadge:not(:empty), #ubadge:not(:empty) {
   margin-left: 5px; background: var(--ac); color: #1a1205; border-radius: 99px;
   padding: 0 6px; font-style: normal; font-size: 11px; font-weight: 700;
 }

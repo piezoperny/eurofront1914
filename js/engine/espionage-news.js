@@ -110,6 +110,7 @@
         if (victim !== G.me && EF.DF[G.df].spy >= 0.35) {
           G.embargoes[victim] = G.embargoes[victim] || {};
           G.embargoes[victim][s.o] = true;
+          G.dirty = 1;
         }
         if (s.o === G.me) {
           EF.logSpy(`CRITICAL: Your spy in ${p.n} was captured and executed by ${EF.NATIONS[victim][0]}!`);
@@ -206,14 +207,17 @@
     );
   };
 
+  EF.escHTML = s => String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
   EF.publishCommunique = function (o, title, body, anonymous, targetNation) {
-    const G = EF.G;
-    if (!title || !body) return false;
+    const cleanTitle = (title || '').trim().slice(0, 72);
+    const cleanBody = (body || '').trim().slice(0, 320);
+    if (!cleanTitle || !cleanBody) return false;
     const sender = anonymous ? 'Anonymous Source' : EF.NATIONS[o][0];
     EF.addNews(
       'communique',
-      `${sender}: ${title.trim().slice(0, 72)}`,
-      body.trim().slice(0, 320),
+      `${sender}: ${EF.escHTML(cleanTitle)}`,
+      EF.escHTML(cleanBody),
       anonymous ? (targetNation ? [targetNation] : []) : [o, targetNation].filter(Boolean),
       anonymous
     );
