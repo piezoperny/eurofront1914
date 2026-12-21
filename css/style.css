@@ -98,9 +98,9 @@ aside {
   position: fixed; top: calc(var(--toph, 50px) + 24px); right: 12px; bottom: 12px; width: 356px;
   border-radius: 17px; z-index: 5; display: flex; flex-direction: column; overflow: hidden;
 }
-#tabs { display: flex; gap: 2px; padding: 6px; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
+#tabs { display: flex; gap: 1px; padding: 5px; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
 #tabs::-webkit-scrollbar { display: none; }
-#tabs button { flex: 1 0 auto; border: 0; background: none; color: var(--mu); font-weight: 600; padding: 7px 4px; font-size: 11.5px; white-space: nowrap; }
+#tabs button { flex: 1 0 auto; border: 0; background: none; color: var(--mu); font-weight: 600; padding: 7px 2px; font-size: 11px; white-space: nowrap; }
 #tabs button.on { background: var(--glass2); color: var(--tx); }
 .tabc { padding: 14px; overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 12px; }
 .hid { display: none !important; }
@@ -323,3 +323,26 @@ body.pmin #pmin { transform: rotate(180deg); }
 .ev-btn b { font-size: 13.5px; }
 .ev-btn small { font-size: 11.5px; color: var(--mu); }
 .ev-btn.pri small { color: rgba(26, 18, 5, 0.78); }
+
+/* Diplomacy 2.0: Warscore & 1-Screen Peace Treaty Modal */
+.ws-row { grid-column: 2/4; display: flex; align-items: center; gap: 6px; margin: 2px 0 3px; font-size: 11px; }
+.ws-bar { flex: 1; height: 6px; background: rgba(255, 255, 255, 0.12); border-radius: 4px; position: relative; overflow: hidden; }
+.ws-bar::after { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: rgba(255, 255, 255, 0.35); }
+.ws-fill { position: absolute; top: 0; bottom: 0; border-radius: 3px; }
+#pm {
+  position: fixed; inset: 0; z-index: 26; display: none; align-items: center; justify-content: center;
+  padding: 14px; background: rgba(5, 9, 14, 0.65); backdrop-filter: blur(8px);
+}
+#pmc {
+  background: var(--glass); border: 1px solid var(--line); box-shadow: var(--sh);
+  backdrop-filter: blur(20px); border-radius: 18px; padding: 20px; max-width: 500px; width: 100%;
+  max-height: 92vh; overflow: auto;
+}
+.pm-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.pm-clause { background: var(--glass2); border: 1px solid var(--line); border-radius: 12px; padding: 10px 11px; margin-bottom: 9px; }
+.pm-provs { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
+.pm-provs button { padding: 4px 9px; font-size: 11.5px; border-radius: 99px; }
+.pm-provs button.on { background: var(--ac); color: #1a1205; border-color: transparent; font-weight: 700; }
+.pm-verdict { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 11px; border-radius: 11px; margin: 10px 0; font-size: 12px; }
+.pm-verdict.ok { background: rgba(34, 197, 94, 0.14); border: 1px solid rgba(74, 222, 128, 0.45); }
+.pm-verdict.no { background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(248, 113, 113, 0.45); }

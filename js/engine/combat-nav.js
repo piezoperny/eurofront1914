@@ -554,16 +554,27 @@
   EF.war = function (a, b) {
     const G = EF.G, R = EF.R;
     if (R[a][b] === 'war') return;
+    if (EF.hasTruce && EF.hasTruce(a, b)) {
+      if (a === G.me) EF.log(`Truce with ${EF.NATIONS[b][0]} active for ${EF.truceDays(a, b)} more day(s).`);
+      return;
+    }
     const before = EF.NS.filter(c => R[G.me][c] === 'war');
     EF.set(a, b, 'war');
+    if (EF.initWar) EF.initWar(a, b);
     // Mutual automatic trade embargo on war
     G.embargoes[a] = G.embargoes[a] || {}; G.embargoes[a][b] = true;
     G.embargoes[b] = G.embargoes[b] || {}; G.embargoes[b][a] = true;
 
     Object.keys(EF.NATIONS).forEach(c => {
       if (c === 'NE' || c === 'SEA' || c === a || c === b) return;
-      if (R[c][b] === 'ally' && R[c][a] !== 'ally' && R[c][a] !== 'war') EF.set(c, a, 'war');
-      if (R[c][a] === 'ally' && R[c][b] !== 'ally' && R[c][b] !== 'war') EF.set(c, b, 'war');
+      if (R[c][b] === 'ally' && R[c][a] !== 'ally' && R[c][a] !== 'war' && !(EF.hasTruce && EF.hasTruce(c, a))) {
+        EF.set(c, a, 'war');
+        if (EF.initWar) EF.initWar(c, a);
+      }
+      if (R[c][a] === 'ally' && R[c][b] !== 'ally' && R[c][b] !== 'war' && !(EF.hasTruce && EF.hasTruce(c, b))) {
+        EF.set(c, b, 'war');
+        if (EF.initWar) EF.initWar(c, b);
+      }
     });
     if (a === G.me || b === G.me) EF.log(`${EF.NATIONS[a][0]} declares war on ${EF.NATIONS[b][0]}.`);
     EF.addNews('war', `${EF.NATIONS[a][0]} Declares War on ${EF.NATIONS[b][0]}!`,
@@ -721,9 +732,12 @@
     t.bt = null; t.cons = null; t.ent = 0; G.dirty = 1; G.dh = '';
     if (sea) EF.normalizeSea(t);
     if (!sea) {
-      if (!b.reb && EF.recStat) {
-        if (hadWalls) EF.recStat(no, 'fortCap', 1);
-        if (t.cap) EF.recStat(no, 'capCap', 1);
+      if (!b.reb) {
+        if (EF.recWarProv) EF.recWarProv(no, old);
+        if (EF.recStat) {
+          if (hadWalls) EF.recStat(no, 'fortCap', 1);
+          if (t.cap) EF.recStat(no, 'capCap', 1);
+        }
       }
       t.st = b.reb ? 0.5 : (t.o0 === no ? 0.55 : 0.18);
       t.walls = 0;
@@ -855,6 +869,10 @@
           if (seaZone || attCv) EF.recStat(t.o, 'navalKills', resA.killed);
         }
       }
+      if (EF.recWarCas) {
+        if (resD.killed > 0) EF.recWarCas(b.ao, t.o, resD.killed);
+        if (resA.killed > 0) EF.recWarCas(t.o, b.ao, resA.killed);
+      }
 
       const ra = Math.min(2, Dd / A), rd = Math.min(2, A / Dd);
       b.ah = Math.max(0.2, b.ah - 0.03 * ra);
@@ -894,6 +912,10 @@
           EF.recStat(c.o, 'kills', resFA.killed);
           if (sea1 || cv1) EF.recStat(c.o, 'navalKills', resFA.killed);
         }
+      }
+      if (EF.recWarCas) {
+        if (resFC.killed > 0) EF.recWarCas(a.o, c.o, resFC.killed);
+        if (resFA.killed > 0) EF.recWarCas(c.o, a.o, resFA.killed);
       }
       const ra = Math.min(2, C / A), rc = Math.min(2, A / C);
       a.hp = Math.max(0.2, a.hp - 0.03 * ra); a.mo = Math.max(0.05, Math.min(1, a.mo - 0.035 * ra + 0.012));
@@ -978,6 +1000,10 @@
 
   EF.propose = function (o, q, type) {
     const G = EF.G, R = EF.R;
+    if (type === 'peace' && EF.proposePeace) {
+      const terms = EF.aiBuildPeaceOffer ? EF.aiBuildPeaceOffer(o, q) : {};
+      return EF.proposePeace(o, q, terms);
+    }
     if (q === G.me) {
       if (R[o][q] === type || G.offers.some(x => x.from === o)) return;
       G.offers.push({ from: o, type, exp: G.t + 80 });
@@ -1035,6 +1061,11 @@
         if (EF.checkDailyEvents) EF.checkDailyEvents(curDay);
       }
       if (G.mktOrders) G.mktOrders = G.mktOrders.filter(x => x.exp > G.t);
+      if (G.tributes && G.tributes.length) {
+        const beforeT = G.tributes.length;
+        G.tributes = G.tributes.filter(tr => tr.end > G.t);
+        if (G.tributes.length !== beforeT) G.dh = '';
+      }
     }
     if (EF.tickMinistry) EF.tickMinistry();
 

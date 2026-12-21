@@ -470,16 +470,123 @@
       : '');
   }
 
+  let PM = null;
+  function closePeaceModal() {
+    PM = null;
+    $('pm').style.display = 'none';
+  }
+  function openPeaceModal(targetO) {
+    const G = EF.G;
+    if (!G || !EF.R[G.me] || EF.R[G.me][targetO] !== 'war') return;
+    const ws = EF.warscore ? EF.warscore(G.me, targetO) : 0;
+    const defDir = ws >= 0 ? 'demand' : 'offer';
+    PM = {
+      target: targetO,
+      provDir: defDir,
+      demandProvs: [],
+      offerProvs: [],
+      repMode: 'none',
+      repDir: defDir
+    };
+    renderPeaceModal();
+    $('pm').style.display = 'flex';
+  }
+  function renderPeaceModal() {
+    const G = EF.G;
+    if (!G || !PM) return;
+    const me = G.me, tgt = PM.target;
+    if (!EF.R[me] || EF.R[me][tgt] !== 'war') { closePeaceModal(); return; }
+    const bd = EF.warscoreBreakdown(me, tgt);
+    const wsCol = bd.total > 10 ? '#4ade80' : bd.total < -10 ? '#f87171' : 'var(--ac)';
+    const payer = PM.repDir === 'offer' ? me : tgt;
+    const pre = EF.reparationPresets(payer);
+    const repAmt = PM.repMode === 'lump' ? pre.lump : PM.repMode === 'tribute' ? pre.tribute : 0;
+    const terms = {
+      demandProvs: PM.demandProvs,
+      offerProvs: PM.offerProvs,
+      repMode: PM.repMode,
+      repDir: PM.repDir,
+      repAmt
+    };
+    const ev = EF.evalPeace(me, tgt, terms);
+    const provList = PM.provDir === 'demand' ? EF.peaceEligibleProvs(tgt, me) : EF.peaceEligibleProvs(me, tgt);
+    const selList = PM.provDir === 'demand' ? PM.demandProvs : PM.offerProvs;
+    const isWhite = !PM.demandProvs.length && !PM.offerProvs.length && PM.repMode === 'none';
+
+    const provBtns = provList.length
+      ? provList.map(p => {
+          const on = selList.includes(p.id);
+          return `<button data-pm-prov="${p.id}" class="${on ? 'on' : ''}">${p.n}${p.o0 === (PM.provDir === 'demand' ? me : tgt) ? ' ★' : ''}${p.v > 1 ? ' (2×)' : ''}</button>`;
+        }).join('')
+      : `<span class="mu">No eligible non-capital border or core provinces.</span>`;
+
+    $('pmc').innerHTML =
+      `<div class="pm-head">
+        <div class="row">${EF.fi(me, 20)} <b>Peace Conference</b> ${EF.fi(tgt, 20)} <span>${EF.NATIONS[tgt][0]}</span></div>
+        <button data-pm-act="close">Close</button>
+      </div>
+      <div class="pm-clause">
+        <div class="row" style="justify-content:space-between">
+          <b>Warscore</b>
+          <b style="color:${wsCol};font-size:15px">${bd.total >= 0 ? '+' : ''}${bd.total}%</b>
+        </div>
+        <small style="margin-top:2px">Battles ${bd.battles >= 0 ? '+' : ''}${bd.battles}% · Provinces ${bd.provs >= 0 ? '+' : ''}${bd.provs}% · Capital ${bd.capital >= 0 ? '+' : ''}${bd.capital}% · Blockade ${bd.blockade >= 0 ? '+' : ''}${bd.blockade}%</small>
+      </div>
+      <div class="pm-clause">
+        <div class="row" style="justify-content:space-between">
+          <b>1. Ceasefire &amp; 10-Day Truce</b>
+          <span class="doc-tag ok">${isWhite ? 'White Peace' : 'Negotiated Peace'}</span>
+        </div>
+        <small>Ends hostilities, lifts war embargoes, and enforces a mandatory 10-day Truce.</small>
+      </div>
+      <div class="pm-clause">
+        <div class="row" style="justify-content:space-between">
+          <b>2. Territorial Concession (max 2)</b>
+          <div class="seg">
+            <button data-pm-pdir="demand" class="${PM.provDir === 'demand' ? 'on' : ''}">Demand</button>
+            <button data-pm-pdir="offer" class="${PM.provDir === 'offer' ? 'on' : ''}">Offer</button>
+          </div>
+        </div>
+        <small>${PM.provDir === 'demand' ? `Select up to 2 ${EF.NATIONS[tgt][0]} border/core provinces (garrisons evacuate).` : `Offer up to 2 of your border provinces to sweeten peace.`}</small>
+        <div class="pm-provs">${provBtns}</div>
+      </div>
+      <div class="pm-clause">
+        <div class="row" style="justify-content:space-between">
+          <b>3. War Reparations</b>
+          <div class="seg">
+            <button data-pm-rdir="demand" class="${PM.repDir === 'demand' ? 'on' : ''}">Demand</button>
+            <button data-pm-rdir="offer" class="${PM.repDir === 'offer' ? 'on' : ''}">Offer</button>
+          </div>
+        </div>
+        <div class="row" style="margin-top:7px">
+          <button data-pm-rmode="none" class="${PM.repMode === 'none' ? 'pri' : ''}">None</button>
+          <button data-pm-rmode="lump" class="${PM.repMode === 'lump' ? 'pri' : ''}">Lump-sum ${pre.lump}g</button>
+          <button data-pm-rmode="tribute" class="${PM.repMode === 'tribute' ? 'pri' : ''}">${pre.tribute}g/day × 10d</button>
+        </div>
+      </div>
+      <div class="pm-verdict ${ev.ok ? 'ok' : 'no'}">
+        <div><b>${ev.ok ? '✓' : '✕'} ${ev.label}</b><small>${ev.reason}</small></div>
+        <span class="mu" style="white-space:nowrap">Cost ${ev.cost >= 0 ? '+' : ''}${ev.cost}</span>
+      </div>
+      <div class="row" style="justify-content:flex-end">
+        <button data-pm-act="reset">Reset to White Peace</button>
+        <button data-pm-act="send" class="pri">Send Peace Offer</button>
+      </div>`;
+  }
+
   function dipUI() {
     const G = EF.G, R = EF.R, c = {};
     EF.SD.forEach(q => { if (q.o0 !== 'SEA') c[q.o] = (c[q.o] || 0) + 1; });
-    const off = G.offers.map((x, i) => `<div class="dr offer">${EF.fi(x.from, 18)}<div><b>${EF.NATIONS[x.from][0]}</b><small>offers ${{ peace: 'a ceasefire', pact: 'a non-aggression pact', ally: 'an alliance' }[x.type]}</small></div><span class="st">offer</span><span class="bs"><button data-a="accept" data-i="${i}" class="pri">Accept</button><button data-a="decline" data-i="${i}">Decline</button></span></div>`).join('');
+    const offerTxt = x => x.type === 'peace' && x.summary ? x.summary : `offers ${{ peace: 'a ceasefire', pact: 'a non-aggression pact', ally: 'an alliance' }[x.type]}`;
+    const off = G.offers.map((x, i) => `<div class="dr offer">${EF.fi(x.from, 18)}<div><b>${EF.NATIONS[x.from][0]}</b><small>${offerTxt(x)}</small></div><span class="st">offer</span><span class="bs"><button data-a="accept" data-i="${i}" class="pri">Accept</button><button data-a="decline" data-i="${i}">Decline</button></span></div>`).join('');
     const h = off + EF.NS.filter(o => o !== G.me).map(o => {
       const s = R[G.me][o], n = c[o] || 0; let b = '';
       const isDen = !!(G.denounced && G.denounced[o]);
       const isEmb = !!(G.embargoes && G.embargoes[G.me] && G.embargoes[G.me][o]);
+      const truceD = EF.truceDays ? EF.truceDays(G.me, o) : 0;
+      const activeTrib = (G.tributes || []).find(tr => tr.end > G.t && ((tr.from === G.me && tr.to === o) || (tr.from === o && tr.to === G.me)));
       if (n) {
-        if (s === 'war') b += `<button data-a="peace" data-o="${o}">Offer peace</button>`;
+        if (s === 'war') b += `<button data-a="peace-open" data-o="${o}" class="pri">Negotiate Peace</button>`;
         else if (s === 'ally') {
           b += `<button data-a="break" data-o="${o}">Break alliance</button>`;
           const wars = EF.NS.filter(e => R[G.me][e] === 'war' && R[o][e] !== 'war' && EF.mine(e).length);
@@ -489,7 +596,7 @@
             if (s === 'peace') b += `<button data-a="pact" data-o="${o}">Pact</button>`;
             if (s === 'pact' || EF.getRel(G.me, o) >= 40) b += `<button data-a="ally" data-o="${o}">Ally</button>`;
           }
-          if (s === 'peace') b += `<button data-a="war" data-o="${o}">Declare war</button>`;
+          if (s === 'peace') b += `<button data-a="war" data-o="${o}" ${truceD ? 'disabled title="Truce active"' : ''}>Declare war</button>`;
           else b += `<button data-a="break" data-o="${o}">Break pact</button>`;
         }
         if (s !== 'ally') {
@@ -508,13 +615,23 @@
           }
         }
       }
+      let wsHtml = '';
+      if (s === 'war' && n && EF.warscore) {
+        const ws = EF.warscore(G.me, o);
+        const col = ws > 0 ? '#4ade80' : ws < 0 ? '#f87171' : '#f4b740';
+        const left = ws >= 0 ? 50 : 50 + ws / 2;
+        const width = Math.max(2, Math.abs(ws) / 2);
+        wsHtml = `<div class="ws-row"><span class="mu">Warscore</span><div class="ws-bar"><div class="ws-fill" style="left:${left}%;width:${width}%;background:${col}"></div></div><b style="color:${col}">${ws >= 0 ? '+' : ''}${ws}%</b></div>`;
+      }
       const rScore = EF.getRel(G.me, o), rd = EF.relDesc(rScore);
       const relHtml = `<div style="grid-column:2/4;display:flex;align-items:center;gap:6px;margin:2px 0 4px"><div style="flex:1;height:5px;background:rgba(255,255,255,.12);border-radius:3px;overflow:hidden"><div style="width:${Math.max(4, Math.round((rScore + 100) / 2))}%;height:100%;background:${rd.col};border-radius:3px"></div></div><span style="font-size:11px;font-weight:600;color:${rd.col}">${rd.txt}</span></div>`;
-      return `<div class="dr">${EF.fi(o, 18)}<div><b>${EF.NATIONS[o][0]}</b><small>${n ? n + ' provinces' : 'eliminated'}${isDen ? ' · Denounced' : ''}${isEmb && s !== 'war' ? ' · Embargoed' : ''}</small></div><span class="st ${s}">${isDen ? 'denounced' : s}</span>${relHtml}<div class="bs">${b}</div></div>`;
+      const extraMeta = `${truceD ? ` · 🕊 Truce ${truceD}d` : ''}${activeTrib ? ` · 💰 ${activeTrib.to === G.me ? '+' : '−'}${activeTrib.perDay}g/d` : ''}`;
+      return `<div class="dr">${EF.fi(o, 18)}<div><b>${EF.NATIONS[o][0]}</b><small>${n ? n + ' provinces' : 'eliminated'}${isDen ? ' · Denounced' : ''}${isEmb && s !== 'war' ? ' · Embargoed' : ''}${extraMeta}</small></div><span class="st ${s}">${isDen ? 'denounced' : truceD ? 'truce' : s}</span>${wsHtml}${relHtml}<div class="bs">${b}</div></div>`;
     }).join('');
     if (h !== G.dh) { $('dp').innerHTML = h; G.dh = h; }
     $('dbadge').textContent = G.offers.length || '';
-    hset('ofr', G.offers.map((x, i) => `<div class="offer-card glass">${EF.fi(x.from, 18)}<span><b>${EF.NATIONS[x.from][0]}</b> offers ${{ peace: 'a ceasefire', pact: 'a non-aggression pact', ally: 'an alliance' }[x.type]}</span><span class="bs"><button data-i="${i}" data-a="accept" class="pri">Accept</button><button data-i="${i}" data-a="decline">Decline</button></span></div>`).join(''));
+    hset('ofr', G.offers.map((x, i) => `<div class="offer-card glass">${EF.fi(x.from, 18)}<span><b>${EF.NATIONS[x.from][0]}</b> ${offerTxt(x)}</span><span class="bs"><button data-i="${i}" data-a="accept" class="pri">Accept</button><button data-i="${i}" data-a="decline">Decline</button></span></div>`).join(''));
+    if (PM && $('pm').style.display === 'flex') renderPeaceModal();
   }
 
   function spyUI() {
@@ -865,7 +982,11 @@
       Object.keys(EF.NATIONS).forEach(b => {
         if (a === b) G.rel[a][b] = 100;
         else if (almode === 'ffa') G.rel[a][b] = 0;
-        else { const st = EF.R[a][b]; G.rel[a][b] = st === 'ally' ? 75 : st === 'pact' ? 40 : st === 'war' ? -60 : 0; }
+        else {
+          const st = EF.R[a][b];
+          G.rel[a][b] = st === 'ally' ? 75 : st === 'pact' ? 40 : st === 'war' ? -60 : 0;
+          if (st === 'war' && EF.initWar) EF.initWar(a, b);
+        }
       });
     });
     Object.keys(EF.NATIONS).forEach(o => {
@@ -881,7 +1002,7 @@
       EF.NS);
 
     resize(); centerView(); EF.calcVis(); EF.refreshEco();
-    $('ov').style.display = 'none'; $('sb').style.display = 'none'; $('ev').style.display = 'none';
+    $('ov').style.display = 'none'; $('sb').style.display = 'none'; $('ev').style.display = 'none'; closePeaceModal();
     EF.log(`You lead ${EF.NATIONS[me][0]}. Good luck.`);
     EF.ui(true);
   };
@@ -901,7 +1022,7 @@
           ? '<button onclick="EF.installPWA()" class="pri" style="padding:5px 10px;font-size:12px">📲 Install App</button>'
           : (PWA.isStandalone() || PWA.ready ? '<span class="chip">✓ Offline Ready</span>' : ''));
 
-    $('ovc').innerHTML = `<div class="row" style="justify-content:space-between;align-items:center;margin-bottom:6px"><h2 style="margin:0">Eurofront 1914 <small style="display:inline;font-size:15px;color:var(--ac)">v13.0</small></h2>${pwaBadge}</div>${saved}<p>Real-time grand strategy across Europe. Research WWI Doctrines &amp; unlock War Traditions in the War Ministry, navigate Dynamic Historical Events, and command land, air &amp; sea.</p>
+    $('ovc').innerHTML = `<div class="row" style="justify-content:space-between;align-items:center;margin-bottom:6px"><h2 style="margin:0">Eurofront 1914 <small style="display:inline;font-size:15px;color:var(--ac)">v14.0</small></h2>${pwaBadge}</div>${saved}<p>Real-time grand strategy across Europe. Research WWI Doctrines &amp; War Traditions, negotiate Warscore Peace Treaties with 10-day Truces &amp; Reparations, and face a combined-arms AI.</p>
     <div class="row" style="margin-bottom:8px">
       <label class="mu">Theater <select id="maps">${Object.values(EF.MAPS).map(m => `<option value="${m.id}">${m.name}</option>`).join('')}</select></label>
       <label class="mu">Diplomacy <select id="alms"><option value="hist" selected>Historical (1914 Coalitions)</option><option value="ffa">Free for All</option></select></label>
@@ -922,7 +1043,7 @@
 
   EF.onGameLoaded = function () {
     resize(); centerView(); EF.calcVis(); EF.refreshEco();
-    $('ov').style.display = 'none'; $('sb').style.display = 'none'; $('al').style.display = 'none'; $('gm').style.display = 'none'; $('ev').style.display = 'none';
+    $('ov').style.display = 'none'; $('sb').style.display = 'none'; $('al').style.display = 'none'; $('gm').style.display = 'none'; $('ev').style.display = 'none'; closePeaceModal();
     EF.G.sp = 0; EF.ui(true);
     EF.log(`Game loaded: ${EF.NATIONS[EF.G.me][0]}. Paused: press 1× to continue.`);
   };
@@ -1079,15 +1200,15 @@
       const tag = e.target && e.target.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
       if (e.key === 'Escape') {
-        const openModals = ['np', 'gm', 'sb', 'hp'].filter(id => $(id).style.display === 'flex');
+        const openModals = ['pm', 'np', 'gm', 'sb', 'hp'].filter(id => $(id).style.display === 'flex');
         if (openModals.length) {
-          openModals.forEach(id => { if (id === 'gm') gmClose(); else $(id).style.display = 'none'; });
+          openModals.forEach(id => { if (id === 'gm') gmClose(); else if (id === 'pm') closePeaceModal(); else $(id).style.display = 'none'; });
           return;
         }
         G.sel = null; G.tgt = null; G.sel_m = null; G.ms.clear(); G.ma.clear(); G.tgtA = null; G.tr.fill(0); G.dirty = 1; EF.ui(true);
         return;
       }
-      if (['np', 'gm', 'sb', 'hp'].some(id => $(id).style.display === 'flex')) return;
+      if (['pm', 'np', 'gm', 'sb', 'hp'].some(id => $(id).style.display === 'flex')) return;
       if (e.code === 'Space') { e.preventDefault(); G.sp = G.sp ? 0 : 1; EF.ui(true); }
       if (['[', ']', '+', '=', '-'].includes(e.key)) {
         const SPS = [0, 1, 2, 4, 8, 16, 32]; let i = SPS.indexOf(G.sp); if (i < 0) i = 1;
@@ -1118,9 +1239,10 @@
       const ok = EF.publishCommunique(G.me, $('np-title').value, $('np-body').value, $('np-anon').checked, $('np-tgt').value);
       if (ok) { $('np-title').value = ''; $('np-body').value = ''; newsUI(); }
     };
-    ['sb', 'hp', 'np', 'gm'].forEach(id => $(id).addEventListener('click', e => {
+    ['sb', 'hp', 'np', 'gm', 'pm'].forEach(id => $(id).addEventListener('click', e => {
       if (e.target === $(id)) {
         if (id === 'gm') gmClose();
+        else if (id === 'pm') closePeaceModal();
         else $(id).style.display = 'none';
       }
     }));
@@ -1131,16 +1253,49 @@
     $('grab').onclick = () => { document.body.classList.toggle('tall'); resize(); };
     $('al').onclick = e => { const b = e.target.closest('button'); if (!b || !EF.G) return; if (b.id === 'al-go') closeAlert(1); else if (b.id === 'al-ok') closeAlert(0); };
     $('ev').onclick = e => { const b = e.target.closest('[data-ev-choice]'); if (b && EF.G && EF.resolveEventChoice) EF.resolveEventChoice(+b.dataset.evChoice); };
+    $('pm').onclick = e => {
+      const b = e.target.closest('button'); if (!b || !PM || !EF.G) return;
+      if (b.dataset.pmAct === 'close') { closePeaceModal(); return; }
+      if (b.dataset.pmAct === 'reset') { PM.demandProvs = []; PM.offerProvs = []; PM.repMode = 'none'; renderPeaceModal(); return; }
+      if (b.dataset.pmPdir) { PM.provDir = b.dataset.pmPdir; renderPeaceModal(); return; }
+      if (b.dataset.pmRdir) { PM.repDir = b.dataset.pmRdir; renderPeaceModal(); return; }
+      if (b.dataset.pmRmode) { PM.repMode = b.dataset.pmRmode; renderPeaceModal(); return; }
+      if (b.dataset.pmProv) {
+        const pid = b.dataset.pmProv;
+        const arr = PM.provDir === 'demand' ? PM.demandProvs : PM.offerProvs;
+        const idx = arr.indexOf(pid);
+        if (idx >= 0) arr.splice(idx, 1);
+        else if (arr.length < 2) arr.push(pid);
+        else EF.log('Maximum 2 provinces per peace treaty.');
+        renderPeaceModal(); return;
+      }
+      if (b.dataset.pmAct === 'send') {
+        const me = EF.G.me, tgt = PM.target;
+        const payer = PM.repDir === 'offer' ? me : tgt;
+        const pre = EF.reparationPresets(payer);
+        const repAmt = PM.repMode === 'lump' ? pre.lump : PM.repMode === 'tribute' ? pre.tribute : 0;
+        const terms = { demandProvs: PM.demandProvs.slice(), offerProvs: PM.offerProvs.slice(), repMode: PM.repMode, repDir: PM.repDir, repAmt };
+        EF.proposePeace(me, tgt, terms);
+        closePeaceModal();
+        EF.ui(true);
+      }
+    };
     $('ofr').onclick = e => {
       const b = e.target.closest('button'); if (!b || !EF.G) return;
       const i = +b.dataset.i, of = EF.G.offers[i];
       if (of) {
         if (b.dataset.a === 'accept') {
-          EF.set(EF.G.me, of.from, of.type);
-          EF.modRel(EF.G.me, of.from, of.type === 'ally' ? 40 : 20);
-          EF.log(`You accepted ${EF.NATIONS[of.from][0]}'s proposal.`);
+          if (of.type === 'peace' && EF.executePeace) {
+            EF.executePeace(of.from, EF.G.me, of.terms || {});
+          } else {
+            EF.set(EF.G.me, of.from, of.type);
+            EF.modRel(EF.G.me, of.from, of.type === 'ally' ? 40 : 20);
+            EF.log(`You accepted ${EF.NATIONS[of.from][0]}'s proposal.`);
+          }
         }
-        EF.G.offers.splice(i, 1); EF.G.dh = ''; dipUI();
+        const idx2 = EF.G.offers.indexOf(of);
+        if (idx2 >= 0) EF.G.offers.splice(idx2, 1);
+        EF.G.dh = ''; EF.ui(true);
       }
     };
 
@@ -1240,9 +1395,18 @@
 
       if (btn.parentElement && btn.parentElement.classList.contains('bs')) {
         const o = btn.dataset.o, a = btn.dataset.a, me = G.me;
+        if (a === 'peace-open') { openPeaceModal(o); return; }
         if (a === 'accept' || a === 'decline') {
           const of = G.offers[+btn.dataset.i];
-          if (of) { if (a === 'accept') { EF.set(me, of.from, of.type); EF.modRel(me, of.from, of.type === 'ally' ? 40 : 20); } G.offers.splice(+btn.dataset.i, 1); G.dh = ''; }
+          if (of) {
+            if (a === 'accept') {
+              if (of.type === 'peace' && EF.executePeace) EF.executePeace(of.from, me, of.terms || {});
+              else { EF.set(me, of.from, of.type); EF.modRel(me, of.from, of.type === 'ally' ? 40 : 20); }
+            }
+            const idx2 = G.offers.indexOf(of);
+            if (idx2 >= 0) G.offers.splice(idx2, 1);
+            G.dh = '';
+          }
           EF.ui(true); return;
         }
         if (a === 'war') { EF.war(me, o); EF.modRel(me, o, -60); EF.ui(true); return; }

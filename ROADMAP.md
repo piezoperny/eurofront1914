@@ -62,7 +62,7 @@ Passive national bonuses unlocked automatically by achieving transparent battlef
 
 ---
 
-## v14.0 — Diplomacy 2.0: Warscore, Negotiated Peace & Smarter AI
+## v14.0 — Diplomacy 2.0: Warscore, Negotiated Peace & Smarter AI *(Shipped)*
 
 ### 1. Warscore & 10-Day Truce System
 - Per-war **Warscore (−100% to +100%)** calculated from battle casualties inflicted, provinces occupied, blockades, and capital captures.

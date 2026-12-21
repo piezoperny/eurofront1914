@@ -226,6 +226,19 @@
       g.cs[`Espionage network (${spies.length})`] = sc;
     }
 
+    // Active War Reparations (10-day daily tributes)
+    (G.tributes || []).forEach(tr => {
+      if (tr.end <= G.t) return;
+      if (tr.to === o) {
+        g.p += tr.perDay;
+        g.ps.push([`Tribute from ${EF.NATIONS[tr.from][0]}`, tr.perDay]);
+      } else if (tr.from === o) {
+        g.c += tr.perDay;
+        const lbl = `Tribute to ${EF.NATIONS[tr.to][0]}`;
+        g.cs[lbl] = (g.cs[lbl] || 0) + tr.perDay;
+      }
+    });
+
     return { g, R, n };
   };
 

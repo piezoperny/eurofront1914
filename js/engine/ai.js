@@ -27,7 +27,8 @@
       const pp = bst(my.filter(p => p.coastal && p.port < 2), p => (p.cap ? 5 : p.v));
       if (pp && EF.canCons(o, pp, 'port')) EF.startCons(o, pp, 'port');
 
-      const ap = bst(my.filter(p => p.aero < 2 && p.ind >= 1 && !hn(p)), p => (p.cap ? 5 : p.v));
+      const aeroPool = EF.hasDoc && EF.hasDoc(o, 'aviation') ? my.filter(p => p.aero < 2 && p.ind >= 1) : my.filter(p => p.aero < 2 && p.ind >= 1 && !hn(p));
+      const ap = bst(aeroPool, p => (hn(p) ? 7 : 0) + (p.cap ? 5 : p.v));
       if (ap && EF.canCons(o, ap, 'aero')) EF.startCons(o, ap, 'aero');
 
       const wp = bst(front.filter(p => p.walls < 3), thr);
@@ -86,23 +87,48 @@
       EF.queueU(o, p, k);
     }
 
-    // 4. Naval patrol & shore bombardment
+    // 4. Active Naval, Submarine Sea-Lane Interdiction & Air Rebasing
     my.forEach(p => {
-      if (p.coastal && (p.u[8] + p.u[9]) > 1 && Math.random() < 0.35) {
-        const sq = p.adj.map(a => P[a]).filter(q => q.o0 === 'SEA' && q.adj.some(a => P[a].o0 !== 'SEA' && EF.hostile(o, P[a].o)));
-        if (sq.length) {
+      // Submarine wolfpacks hunt enemy coastal sea lanes; Battleships patrol hostile waters
+      if (p.coastal && (p.u[8] + p.u[9]) > 0 && Math.random() < 0.4) {
+        const sq = p.adj.map(a => P[a]).filter(q => q.o0 === 'SEA');
+        const hotSea = sq.filter(q => q.adj.some(a => P[a].o0 !== 'SEA' && EF.hostile(o, P[a].o)));
+        const targetSea = hotSea.length ? hotSea[(Math.random() * hotSea.length) | 0] : (sq.length && p.u[8] > 0 ? sq[(Math.random() * sq.length) | 0] : null);
+        if (targetSea) {
           const u = new Array(EF.U_LEN).fill(0);
           u[8] = p.u[8]; u[9] = Math.max(0, p.u[9] - 1);
-          if (EF.tot(u) > 0) EF.send(p, sq[(Math.random() * sq.length) | 0], u, o);
+          if (EF.tot(u) > 0) EF.send(p, targetSea, u, o);
+        }
+      }
+      // Rebase idle rear Airplanes to forward Aerodromes near active enemies or enemy armor
+      if ((p.aero || 0) >= 1 && p.u[7] > 0 && Math.random() < 0.45) {
+        const curTargets = EF.fireTargets(p, false, o);
+        if (!curTargets.length) {
+          const fwdAeros = my.filter(q => q !== p && (q.aero || 0) >= 1 && EF.dist(p, q) <= EF.AIR_HOP);
+          const bestAero = bst(fwdAeros, q => {
+            const rg = EF.airRange(o, q.aero);
+            return EF.SD.reduce((s, e) => {
+              if (e.o0 === 'SEA' || !EF.hostile(o, e.o) || EF.dist(q, e) > rg) return s;
+              return s + 1 + (e.u[4] || 0) * 2 + (e.u[5] || 0) * 3;
+            }, 0);
+          });
+          if (bestAero) {
+            const u = new Array(EF.U_LEN).fill(0); u[7] = p.u[7];
+            const rt = EF.route(p, bestAero, u, o);
+            if (rt && rt.airHop) EF.dispatch(p, u, o, rt);
+          }
         }
       }
     });
 
-    // 5. Frontline attacks & reinforcements
+    // 5. Doctrine-Aware Combined Arms Frontline Attacks & Reinforcements
+    const hasStorm = EF.hasDoc && EF.hasDoc(o, 'storm');
     const sendable = p => {
       const f = Math.max(0.25, Math.min(1, 1 - thr(p) * 0.7 / (EF.pwr(p.u) + 1)));
       const u = p.u.map((x, j) => (j === 7 || j === 8 || j === 9 ? 0 : Math.floor(x * f)));
       if (u[0] >= p.u[0] && p.u[0] > 0) u[0]--;
+      // Stormtrooper doctrine: ensure at least 1 Artillery accompanies Infantry assaults when available
+      if (hasStorm && u[0] > 0 && u[3] === 0 && p.u[3] > 0) u[3] = 1;
       return u;
     };
 
@@ -113,14 +139,20 @@
     Object.entries(tg).map(([b, srcs]) => {
       const q = P[b], su = srcs.map(sendable);
       const ae = srcs.reduce((s2, w) => s2 + EF.eff(w.hp, w.mo), 0) / srcs.length;
-      const ap = EF.pw(EF.sumU(su), EF.defU(q), 0) * 0.9 * ae;
-      const dp = EF.pw(EF.defU(q), EF.sumU(su), 1, 10 + 2 * q.walls) * (1 + 0.25 * q.walls) * 1.2 * EF.eff(q.hp, q.mo) + 1;
+      const ap = EF.pw(EF.sumU(su), EF.defU(q), 0, 12, o) * 0.9 * ae;
+      const dp = EF.pw(EF.defU(q), EF.sumU(su), 1, 10 + 2 * q.walls, q.o) * (1 + 0.25 * q.walls) * 1.2 * EF.eff(q.hp, q.mo) + 1;
       return { q, srcs, su, r: ap / dp };
     })
       .filter(x => x.r > D.thr && Math.random() > D.mis)
       .sort((a, b) => b.r * b.q.v - a.r * a.q.v)
       .slice(0, 2)
       .forEach(x => {
+        // Preparatory Artillery/Railgun bombardment on target before synchronized assault
+        my.forEach(gp => {
+          if ((gp.u[3] > 0 && EF.dist(gp, x.q) <= EF.ARANGE) || (gp.u[6] > 0 && EF.dist(gp, x.q) <= EF.RRANGE)) {
+            gp.bt = { k: 'p', id: x.q.id };
+          }
+        });
         const es = x.srcs.map((q, i) => EF.etaG([q, x.q], x.su[i], o)), mx = Math.max(...es);
         x.srcs.forEach((q, i) => {
           const u = x.su[i]; if (!EF.tot(u)) return;
@@ -226,19 +258,25 @@
       }
     }
 
-    // 9. Diplomacy
+    // 9. Warscore-Aware Diplomacy & Truce Compliance
     const en = EF.NS.filter(q => q !== o && EF.mine(q).length && R[o][q] === 'war');
     if (Math.random() < D.dip) {
       const c = EF.NS.filter(q => q !== o && EF.mine(q).length), q = c[(Math.random() * c.length) | 0];
       if (q) {
         const st = R[o][q], a = EF.natpow(o), b = EF.natpow(q);
         const nb = my.some(p => p.adj.some(x => P[x].o === q)), sh = en.some(e => R[q][e] === 'war');
-        if (st === 'war') { if (a < 0.7 * b || Math.random() < 0.06) EF.propose(o, q, 'peace'); }
-        else if (st === 'peace') {
+        const truced = EF.hasTruce && EF.hasTruce(o, q);
+        if (st === 'war') {
+          const ws = EF.warscore ? EF.warscore(o, q) : 0;
+          if (ws <= -25 || (en.length >= 2 && ws <= -10) || a < 0.65 * b || Math.random() < 0.04) {
+            const terms = EF.aiBuildPeaceOffer ? EF.aiBuildPeaceOffer(o, q) : {};
+            if (EF.proposePeace) EF.proposePeace(o, q, terms);
+          }
+        } else if (st === 'peace') {
           if (sh && Math.random() < 0.7) EF.propose(o, q, 'ally');
           else if (nb && (en.length || a < 1.6 * b) && Math.random() < 0.7) EF.propose(o, q, 'pact');
-          else if (nb && !en.length && a > D.thr * 1.3 * b && Math.random() < D.war) EF.war(o, q);
-        } else if (st === 'pact' && nb && !en.length && a > 2.5 * b && Math.random() < D.betray) {
+          else if (!truced && nb && !en.length && a > D.thr * 1.3 * b && Math.random() < D.war) EF.war(o, q);
+        } else if (st === 'pact' && !truced && nb && !en.length && a > 2.5 * b && Math.random() < D.betray) {
           EF.set(o, q, 'peace'); EF.war(o, q);
           if (q === G.me) EF.log(`${EF.NATIONS[o][0]} betrays your pact!`);
         }

@@ -64,9 +64,11 @@
       news: [], newsRead: 0, lastDay: -1, lastSurveyDay: -1,
       cas: {}, shortages: {},
       doc: {}, trad: {}, tstat: {}, evState: { fired: {}, lastDay: -10 }, ministryBadge: 0,
+      wars: {}, truces: {}, tributes: [],
       pht: 0, vt: 0
     };
     if (EF.ensureMinistry) EF.ensureMinistry(g);
+    if (EF.ensureDiplomacy) EF.ensureDiplomacy(g);
     return g;
   };
 
@@ -129,6 +131,7 @@
         cas: G.cas || {},
         doc: G.doc || {}, trad: G.trad || {}, tstat: G.tstat || {},
         evState: G.evState || { fired: {}, lastDay: -10 }, ministryBadge: G.ministryBadge || 0,
+        wars: G.wars || {}, truces: G.truces || {}, tributes: G.tributes || [],
         pht: G.pht || 0, et: G.et || 0, vt: G.vt || 0
       },
       R: EF.R,
@@ -235,6 +238,7 @@
     EF.G = EF.newG(d.G.me, d.G.vc, d.G.df, d.G.almode || 'hist', d.G.mapId || 'europe1914', d.G.evMode || 'dyn');
     Object.assign(EF.G, d.G);
     if (EF.ensureMinistry) EF.ensureMinistry(EF.G);
+    if (EF.ensureDiplomacy) EF.ensureDiplomacy(EF.G);
     EF.G.pend = d.PD.map(q => {
       const o = { at: q.at, o: q.o };
       ['from', 'u', 'army', 'de', 'to'].forEach(k => { if (q[k] !== undefined && q[k] !== null) o[k] = q[k]; });
