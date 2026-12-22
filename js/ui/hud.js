@@ -1133,14 +1133,16 @@
       : '';
     const pwaSec = `<div class="gh">Offline App</div><div class="sl"><div><b>Eurofront 1914 PWA</b><small>${pwaStatus}</small>${iosHint}</div><div class="bb">${pwaBtn}</div></div>`;
     const themeSec = `<div class="gh">War-Room Theme</div><div class="seg" style="width:100%">${tseg('dark', 'Dark Glass')}${tseg('light', 'Daylight')}${tseg('parchment', '1914 Parchment')}</div>`;
-    const audioSec = `<div class="gh">Procedural Audio</div><div class="sl"><div style="flex:1"><div class="row" style="gap:8px"><button data-g="mute" class="${muted ? '' : 'pri'}">${muted ? '🔇 Muted' : '🔊 Sound ON'}</button><input id="gm-vol" type="range" min="0" max="100" value="${volPct}" style="flex:1"><span class="mu" style="min-width:32px">${volPct}%</span></div></div><div class="bb"><button data-g="sfx-test" title="Test telegraph sound">Test</button></div></div>`;
+    const audioSec = `<div class="gh">Procedural Audio</div><div class="sl"><div style="flex:1"><div class="row" style="gap:8px"><button data-g="mute" class="${muted ? '' : 'pri'}">${muted ? '🔇 Muted' : '🔊 Sound ON'}</button><input id="gm-vol" type="range" min="0" max="100" value="${volPct}" style="flex:1"><span id="gm-vol-lbl" class="mu" style="min-width:32px">${volPct}%</span></div></div><div class="bb"><button data-g="sfx-test" title="Test telegraph sound">Test</button></div></div>`;
     $('gmt').innerHTML = `${updRow}<div class="gh" style="margin-top:0">Save &amp; load</div>${sl}<div class="row" style="margin:8px 0 4px"><button data-g="exp">Export code</button><button data-g="imp">Import code</button></div>${GM.mode ? `<textarea id="gmta" ${GM.mode === 'exp' ? 'readonly' : ''} placeholder="Paste a save code here">${GM.txt}</textarea><div class="row" style="margin-top:6px">${GM.mode === 'exp' ? '<button data-g="copy">Copy</button>' : '<button data-g="impgo" class="pri">Load code</button>'}</div>` : ''}${GM.msg ? `<div class="mu" style="margin-top:8px">${GM.msg}</div>` : ''}${themeSec}${audioSec}${pwaSec}<div class="gh">Roads</div><div class="seg" id="gseg">${seg('sub', 'Subtle')}${seg('hl', 'Selected')}${seg('all', 'Bright')}</div><div class="gh">War Room &amp; Game</div><div class="row"><button data-g="replay">🎬 Campaign Replay</button><button data-g="dossier">🏅 Dossier (${achCount}/${achTotal})</button><button data-g="help">How to play</button><button data-g="stats">Statistics</button><button data-g="quit" class="${GM.arm === 'quit' ? 'danger' : ''}">${GM.arm === 'quit' ? 'Quit?' : 'Main menu'}</button></div>`;
     const volEl = $('gm-vol');
     if (volEl) {
       volEl.oninput = () => {
         if (EF.SFX) { EF.SFX.setVolume(+volEl.value / 100); if (EF.SFX.isMuted() && +volEl.value > 0) EF.SFX.setMuted(false); }
-        gmUI();
+        const lbl = $('gm-vol-lbl');
+        if (lbl) lbl.textContent = volEl.value + '%';
       };
+      volEl.onchange = () => { gmUI(); };
     }
   }
   function gmOpen() { if (!EF.G) return; GM = { arm: null, txt: '', mode: '', msg: '', prevSp: EF.G.sp > 0 ? EF.G.sp : 0 }; if (GM.prevSp) EF.G.sp = 0; gmUI(); $('gm').style.display = 'flex'; EF.ui(true); }
