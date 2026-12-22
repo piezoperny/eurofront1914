@@ -492,9 +492,19 @@ const SEA = [
     'ben-han': [{ x: px(6.8, 52.0)[0],  y: px(6.8, 52.0)[1] }]
   };
 
+  const NATIONS = {
+    UK: EF.BASE_NATIONS.UK, FR: EF.BASE_NATIONS.FR, DE: EF.BASE_NATIONS.DE,
+    RU: EF.BASE_NATIONS.RU, AH: EF.BASE_NATIONS.AH, IT: EF.BASE_NATIONS.IT,
+    OT: EF.BASE_NATIONS.OT, NE: EF.BASE_NATIONS.NE, SEA: EF.BASE_NATIONS.SEA
+  };
+  const NS = ['UK', 'FR', 'DE', 'RU', 'AH', 'IT', 'OT'];
+
   EF.MAPS.europe1914 = {
     id: 'europe1914',
     name: 'Europe 1914 (Great War)',
+    desc: 'Classic August 1914 opening across Europe with 7 Great Powers and 15 neutral expansion provinces.',
+    startEpoch: Date.UTC(1914, 7, 1),
+    NATIONS, NS,
     W, H, px, MAIN, GB, IRE, SIC, ISLES, ATT, BS, CAS, MTN, D, SEA, VIA, CAP, NO_LAND, RESM, RIVERS, HARD_AVIA
   };
 })();

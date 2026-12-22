@@ -3,7 +3,11 @@
 
   const hx = s => [1, 3, 5].map(i => parseInt(s.substr(i, 2), 16));
   const C = {};
-  Object.keys(EF.NATIONS).forEach(o => (C[o] = hx(EF.NATIONS[o][1])));
+  function syncColors() {
+    const src = Object.assign({}, EF.BASE_NATIONS || {}, EF.NATIONS || {});
+    Object.keys(src).forEach(o => (C[o] = hx(src[o][1])));
+  }
+  syncColors();
 
   const bkS = document.createElement('canvas');
   const bkR = document.createElement('canvas');
@@ -13,6 +17,7 @@
   let _clsCache = null, _clsCacheK = 0, _clsCacheT = -1;
 
   EF.clearRenderCaches = function () {
+    syncColors();
     ST = []; STATIC = 0; HLC = {}; RELIEF = null;
     _clsCache = null; _seaGrad = null;
   };

@@ -752,7 +752,7 @@
   EF.ui = function (force) {
     const G = EF.G;
     if (!G || G.over) return;
-    const d = new Date(Date.UTC(1914, 7, 1) + Math.floor(G.t / EF.DAY_T) * 864e5);
+    const d = new Date(EF.startEpoch() + Math.floor(G.t / EF.DAY_T) * 864e5);
     const dd = G.t / EF.DAY_T, hh = Math.floor((dd % 1) * 24), mi = Math.floor(((dd * 24) % 1) * 60), p2 = n => String(n).padStart(2, '0');
     hset('dt', `<b>${d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })}</b><span class="tm">${p2(hh)}:${p2(mi)}</span><span class="mu">1 day = ${G.sp ? (EF.DAY_T / (EF.BASE * G.sp)).toFixed(G.sp >= 16 ? 1 : 0) + ' s' : 'paused'}</span>`);
 
@@ -959,9 +959,12 @@
     const vc = $('vcs') ? $('vcs').value : 'maj';
     const df = $('dfs') ? +$('dfs').value : 1;
     const evMode = $('evms') ? $('evms').value : 'dyn';
+    const curMap = EF.CUR_MAP;
 
     if (almode === 'ffa') {
       Object.keys(EF.NATIONS).forEach(a => { EF.R[a] = {}; Object.keys(EF.NATIONS).forEach(b => (EF.R[a][b] = a === b ? '-' : 'peace')); });
+    } else if (curMap && curMap.histRel) {
+      Object.keys(EF.NATIONS).forEach(a => { EF.R[a] = {}; Object.keys(EF.NATIONS).forEach(b => (EF.R[a][b] = curMap.histRel(a, b))); });
     } else {
       const bl = o => ('UK FR RU'.includes(o) ? 1 : 'DE AH OT'.includes(o) ? 2 : 0);
       Object.keys(EF.NATIONS).forEach(a => { EF.R[a] = {}; Object.keys(EF.NATIONS).forEach(b => (EF.R[a][b] = a === b ? '-' : bl(a) && bl(a) === bl(b) ? 'ally' : bl(a) && bl(b) ? 'war' : 'peace')); });
@@ -995,10 +998,12 @@
       G.at[o] = EF.DF[df].per * (1 + Math.random() * 1.5);
     });
 
-    EF.addNews('war', 'August 1914: Europe Mobilizes!',
+    if (curMap && curMap.setup) curMap.setup(G);
+
+    EF.addNews('war', `${curMap ? curMap.name : 'Europe 1914'}: Mobilization!`,
       almode === 'hist'
-        ? 'The Entente (Britain, France, Russia) and Central Powers (Germany, Austria-Hungary, Ottomans) stand at war across the continent.'
-        : 'All European Great Powers stand independent and unaligned in an uncertain balance of power.',
+        ? (curMap && curMap.desc ? curMap.desc : 'The Great Powers stand mobilized across the continent.')
+        : 'All powers stand independent and unaligned in an uncertain balance of power.',
       EF.NS);
 
     resize(); centerView(); EF.calcVis(); EF.refreshEco();
@@ -1014,25 +1019,35 @@
       tot: 'Total conquest: you alone hold every province.',
       sco: 'Endless / Sandbox: no victory condition or time limit.'
     };
+    const natName = code => ((EF.BASE_NATIONS && EF.BASE_NATIONS[code]) || EF.NATIONS[code] || [code])[0];
     const rows = EF.SLOTS.map(n => [n, EF.slotInfo(n)]).filter(([, i]) => i && !i.bad).sort((a, b) => b[1].at - a[1].at);
-    const saved = rows.length ? '<div class="gh" style="margin-top:0">Saved games</div>' + rows.map(([n, i], j) => `<div class="row" style="margin-bottom:6px"><button class="${j ? '' : 'pri'}" onclick="EF.loadSlot('${n}')" style="width:100%;justify-content:flex-start;padding:10px 14px">▶ ${EF.SLN[n]} · ${EF.NATIONS[i.me][0]} · ${EF.dayStr(i.t)}</button></div>`).join('') + '<div style="height:12px"></div>' : '';
+    const saved = rows.length ? '<div class="gh" style="margin-top:0">Saved games</div>' + rows.map(([n, i], j) => `<div class="row" style="margin-bottom:6px"><button class="${j ? '' : 'pri'}" onclick="EF.loadSlot('${n}')" style="width:100%;justify-content:flex-start;padding:10px 14px">▶ ${EF.SLN[n]} · ${natName(i.me)} · ${EF.dayStr(i.t, i.mapId)}</button></div>`).join('') + '<div style="height:12px"></div>' : '';
     const pwaBadge = PWA.waiting
       ? '<button onclick="EF.applyPWAUpdate()" class="pri" style="padding:5px 10px;font-size:12px">↻ Update Ready</button>'
       : (PWA.prompt && !PWA.isStandalone()
           ? '<button onclick="EF.installPWA()" class="pri" style="padding:5px 10px;font-size:12px">📲 Install App</button>'
           : (PWA.isStandalone() || PWA.ready ? '<span class="chip">✓ Offline Ready</span>' : ''));
 
-    $('ovc').innerHTML = `<div class="row" style="justify-content:space-between;align-items:center;margin-bottom:6px"><h2 style="margin:0">Eurofront 1914 <small style="display:inline;font-size:15px;color:var(--ac)">v14.0</small></h2>${pwaBadge}</div>${saved}<p>Real-time grand strategy across Europe. Research WWI Doctrines &amp; War Traditions, negotiate Warscore Peace Treaties with 10-day Truces &amp; Reparations, and face a combined-arms AI.</p>
+    $('ovc').innerHTML = `<div class="row" style="justify-content:space-between;align-items:center;margin-bottom:6px"><h2 style="margin:0">Eurofront 1914 <small style="display:inline;font-size:15px;color:var(--ac)">v15.0</small></h2>${pwaBadge}</div>${saved}<p id="map-desc" style="margin-bottom:10px"></p>
     <div class="row" style="margin-bottom:8px">
       <label class="mu">Theater <select id="maps">${Object.values(EF.MAPS).map(m => `<option value="${m.id}">${m.name}</option>`).join('')}</select></label>
-      <label class="mu">Diplomacy <select id="alms"><option value="hist" selected>Historical (1914 Coalitions)</option><option value="ffa">Free for All</option></select></label>
+      <label class="mu">Diplomacy <select id="alms"><option value="hist" selected>Historical</option><option value="ffa">Free for All</option></select></label>
       <label class="mu">Events <select id="evms"><option value="dyn" selected>Dynamic</option><option value="off">Off</option></select></label>
       <label class="mu">Victory <select id="vcs"><option value="maj">Majority (coalition)</option><option value="dom">Domination (alone)</option><option value="tot">Total conquest</option><option value="sco">Endless (Sandbox)</option></select></label>
       <label class="mu">AI <select id="dfs"><option value="0">Easy</option><option value="1" selected>Normal</option><option value="2">Hard</option><option value="3">Brutal</option></select></label>
     </div>
-    <p id="vcd" style="font-size:13px"></p><div class="row">${EF.NS.map(o => `<button onclick="EF.start('${o}')">${EF.fi(o, 20)} ${EF.NATIONS[o][0]}</button>`).join('')}</div>`;
+    <p id="vcd" style="font-size:13px"></p><div class="row" id="nations-row"></div>`;
+    const refreshRoster = () => {
+      const m = EF.MAPS[$('maps').value] || EF.MAPS.europe1914;
+      const ns = m.NS || EF.NS, nats = m.NATIONS || EF.BASE_NATIONS;
+      $('map-desc').textContent = m.desc || 'Real-time grand strategy across Europe.';
+      $('nations-row').innerHTML = ns.map(o => `<button onclick="EF.start('${o}')">${EF.fi(o, 20)} ${nats[o][0]}</button>`).join('');
+    };
     const u = () => { $('vcd').textContent = VCD[$('vcs').value]; };
-    $('vcs').onchange = u; u(); $('ov').style.display = 'flex';
+    $('maps').onchange = refreshRoster;
+    $('vcs').onchange = u;
+    refreshRoster(); u();
+    $('ov').style.display = 'flex';
   };
 
   EF.loadSlot = function (n) {
@@ -1050,9 +1065,10 @@
 
   let GM = { arm: null, txt: '', mode: '', msg: '', prevSp: 0 };
   function gmUI() {
+    const natName = code => ((EF.BASE_NATIONS && EF.BASE_NATIONS[code]) || EF.NATIONS[code] || [code])[0];
     const sl = EF.SLOTS.map(n => {
       const i = EF.slotInfo(n), cf = a => GM.arm === a + n;
-      const info = !i ? '— empty —' : i.bad ? 'incompatible save' : `${EF.NATIONS[i.me][0]} · ${EF.dayStr(i.t)}`;
+      const info = !i ? '— empty —' : i.bad ? 'incompatible save' : `${natName(i.me)} · ${EF.dayStr(i.t, i.mapId)}`;
       let btn = '';
       if (n !== 'auto' && n !== 'prev') btn += `<button data-g="save" data-s="${n}" class="${cf('save') ? 'pri' : ''}">${cf('save') ? 'Overwrite?' : 'Save'}</button>`;
       if (i && !i.bad) btn += `<button data-g="load" data-s="${n}" class="${cf('load') ? 'pri' : ''}">${cf('load') ? 'Load?' : 'Load'}</button>`;

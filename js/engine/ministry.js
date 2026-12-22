@@ -269,7 +269,12 @@
     RU: ['entrench', 'storm', 'uboat', 'war_bonds', 'mob_armor', 'heavy_brk', 'aviation', 'strat_bomb'],
     AH: ['entrench', 'mob_armor', 'storm', 'uboat', 'war_bonds', 'heavy_brk', 'aviation', 'strat_bomb'],
     IT: ['uboat', 'entrench', 'aviation', 'war_bonds', 'mob_armor', 'storm', 'strat_bomb', 'heavy_brk'],
-    OT: ['entrench', 'uboat', 'war_bonds', 'storm', 'mob_armor', 'aviation', 'heavy_brk', 'strat_bomb']
+    OT: ['entrench', 'uboat', 'war_bonds', 'storm', 'mob_armor', 'aviation', 'heavy_brk', 'strat_bomb'],
+    US: ['mob_armor', 'aviation', 'heavy_brk', 'strat_bomb', 'entrench', 'storm', 'uboat', 'war_bonds'],
+    SR: ['entrench', 'storm', 'mob_armor', 'aviation', 'heavy_brk', 'uboat', 'war_bonds', 'strat_bomb'],
+    BG: ['entrench', 'storm', 'mob_armor', 'uboat', 'war_bonds', 'aviation', 'heavy_brk', 'strat_bomb'],
+    GR: ['uboat', 'entrench', 'war_bonds', 'aviation', 'mob_armor', 'storm', 'strat_bomb', 'heavy_brk'],
+    RO: ['entrench', 'mob_armor', 'storm', 'war_bonds', 'uboat', 'aviation', 'heavy_brk', 'strat_bomb']
   };
 
   EF.aiResearch = function (o) {
@@ -302,6 +307,40 @@
   }
 
   EF.EVENTS = [
+    {
+      id: 'brest_litovsk',
+      minDay: 8,
+      cond: (G, me) => G.mapId === 'europe1917' && me === 'RU' && activeWarsOf('RU').some(e => e === 'DE' || e === 'AH'),
+      title: 'Revolution & Treaty of Brest-Litovsk',
+      kicker: 'Petrograd Soviet Decree',
+      body: () => 'Revolutionary committees demand an immediate end to the bloodshed on the Eastern Front. You may sign a separate peace with the Central Powers at a heavy territorial price, or rally loyalists to fight on.',
+      choices: [
+        {
+          label: 'Sign the Treaty of Brest-Litovsk',
+          fx: 'Peace + 10d Truce with DE & AH · Cede Kiev to DE (if held) · +35% stability nationwide',
+          apply: (G, me) => {
+            ['DE', 'AH', 'OT'].forEach(foe => {
+              if (EF.R[me] && EF.R[me][foe] === 'war' && EF.executePeace) {
+                const offer = foe === 'DE' && EF.P.kie && EF.P.kie.o === 'RU' ? ['kie'] : [];
+                EF.executePeace(me, foe, { offerProvs: offer });
+              }
+            });
+            modAllStability(me, 0.35);
+            return 'Revolutionary Russia signed the Treaty of Brest-Litovsk, exiting the Eastern Front to restore order at home.';
+          }
+        },
+        {
+          label: 'Rally the Provisional Republic',
+          fx: 'Stay in the war · −40g · +12% army morale · −10% interior stability',
+          apply: (G, me) => {
+            G.g[me] = Math.max(0, G.g[me] - 40);
+            modAllMorale(me, 0.12);
+            modAllStability(me, -0.10);
+            return 'Russia rejected separate peace terms and vowed to hold the Eastern Front alongside the Entente.';
+          }
+        }
+      ]
+    },
     {
       id: 'shell_crisis',
       minDay: 12,

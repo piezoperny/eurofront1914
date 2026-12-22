@@ -81,7 +81,7 @@ Replaces binary 1-click white peace with a fast, 3-clause negotiation card evalu
 
 ---
 
-## v15.0 — New Historical Theaters & Scenario Rosters
+## v15.0 — New Historical Theaters & Scenario Rosters *(Shipped)*
 
 ### Per-Map Nation Rosters
 - Decouple `EF.NATIONS` and `EF.NS` from global constants into per-map definitions (`map.NATIONS`, `map.NS`), while **preserving all 15 non-Great-Power provinces on `Europe 1914` as passive `'NE'` Neutral expansion targets**.

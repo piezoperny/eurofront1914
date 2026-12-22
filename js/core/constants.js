@@ -20,16 +20,32 @@
   EF.SRANGE = 95;    // Battleship
   EF.ACD = 3.0;      // Bombardment salvo cooldown in G.t (2 game days = 48s at 1x)
 
-  EF.NATIONS = {
-    UK: ['Britain', '#c9605a'],
-    FR: ['France', '#5b8bd6'],
-    DE: ['Germany', '#707a88'],
-    RU: ['Russia', '#5fae7b'],
-    AH: ['Austria-Hungary', '#dcb64f'],
-    IT: ['Italy', '#a583c9'],
-    OT: ['Ottomans', '#e0914f'],
-    NE: ['Neutral', '#aeb59f'],
+  EF.BASE_NATIONS = {
+    UK:  ['Britain', '#c9605a'],
+    FR:  ['France', '#5b8bd6'],
+    DE:  ['Germany', '#707a88'],
+    RU:  ['Russia', '#5fae7b'],
+    AH:  ['Austria-Hungary', '#dcb64f'],
+    IT:  ['Italy', '#a583c9'],
+    OT:  ['Ottomans', '#e0914f'],
+    US:  ['United States', '#3b82f6'],
+    SR:  ['Serbia', '#4f7cac'],
+    BG:  ['Bulgaria', '#4ea86d'],
+    GR:  ['Greece', '#38bdf8'],
+    RO:  ['Romania', '#d97706'],
+    NE:  ['Neutral', '#aeb59f'],
     SEA: ['Sea', '#476b8a']
+  };
+  EF.NATIONS = {
+    UK: EF.BASE_NATIONS.UK,
+    FR: EF.BASE_NATIONS.FR,
+    DE: EF.BASE_NATIONS.DE,
+    RU: EF.BASE_NATIONS.RU,
+    AH: EF.BASE_NATIONS.AH,
+    IT: EF.BASE_NATIONS.IT,
+    OT: EF.BASE_NATIONS.OT,
+    NE: EF.BASE_NATIONS.NE,
+    SEA: EF.BASE_NATIONS.SEA
   };
   EF.NS = ['UK', 'FR', 'DE', 'RU', 'AH', 'IT', 'OT'];
 

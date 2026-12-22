@@ -42,8 +42,12 @@
     try { return JSON.parse(EF.sget(EF.SK('opt')) || '{}'); } catch (e) { return {}; }
   })());
 
+  EF.startEpoch = mapId => {
+    const m = mapId ? EF.MAPS[mapId] : EF.CUR_MAP;
+    return (m && m.startEpoch) || Date.UTC(1914, 7, 1);
+  };
   EF.dayNum = t => Math.floor(t / EF.DAY_T);
-  EF.dayStr = t => new Date(Date.UTC(1914, 7, 1) + Math.floor(t / EF.DAY_T) * 864e5)
+  EF.dayStr = (t, mapId) => new Date(EF.startEpoch(mapId) + Math.floor(t / EF.DAY_T) * 864e5)
     .toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 
   EF.newG = function (me, vc, df, almode = 'hist', mapId = 'europe1914', evMode = 'dyn') {
@@ -173,11 +177,13 @@
   EF.validSave = function (d) {
     const arr = (a, n) => Array.isArray(a) && (n == null || a.length === n);
     const uN = a => arr(a, EF.U_LEN) && a.every(x => Number.isFinite(x) && x >= 0);
-    const nat = o => o === 'NE' || o === 'SEA' || EF.NS.includes(o);
     const mapId = (d && d.G && d.G.mapId) || 'europe1914';
-    if (!EF.MAPS[mapId]) return false;
+    const map = EF.MAPS[mapId];
+    if (!map) return false;
+    const validNS = map.NS || EF.NS;
+    const nat = o => o === 'NE' || o === 'SEA' || validNS.includes(o);
     if (!d || d.v !== 2 || d.n !== EF.SD.length || !d.G || !d.R || !arr(d.P, EF.SD.length) || !arr(d.M) || !arr(d.B) || !arr(d.PD)) return false;
-    if (!EF.NS.includes(d.G.me) || !Number.isFinite(d.G.t) || !d.G.g || !d.G.rs || !d.G.px) return false;
+    if (!validNS.includes(d.G.me) || !Number.isFinite(d.G.t) || !d.G.g || !d.G.rs || !d.G.px) return false;
     if (!d.P.every(q => q && nat(q.o) && uN(q.u) && q.al && typeof q.al === 'object' && arr(q.q))) return false;
     if (!d.M.every(m => m && EF.P[m.f] && EF.P[m.t] && nat(m.o) && uN(m.u) && arr(m.pa) && Number.isFinite(m.k) && m.d > 0)) return false;
     if (!d.B.every(b => b && (b.k === 'p' ? EF.P[b.p] && uN(b.au) && nat(b.ao) : d.M.some(m => m.id === b.m1) && d.M.some(m => m.id === b.m2)))) return false;

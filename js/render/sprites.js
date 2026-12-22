@@ -134,8 +134,37 @@
       g.beginPath(); g.arc(8.6, 6, 2.5, 0, 7); g.fill();
       g.fillStyle = '#fff';
       g.beginPath(); g.arc(11.8, 6, 1.1, 0, 7); g.fill();
+    } else if (o === 'US') {
+      for (let i = 0; i < 6; i++) {
+        g.fillStyle = i % 2 === 0 ? '#b91c1c' : '#f8fafc';
+        g.fillRect(0, i * 2, 18, 2);
+      }
+      g.fillStyle = '#1e3a8a'; g.fillRect(0, 0, 8, 6);
+      g.fillStyle = '#fff';
+      g.fillRect(1.5, 1.2, 1, 1); g.fillRect(4, 1.2, 1, 1); g.fillRect(6, 1.2, 1, 1);
+      g.fillRect(2.7, 3.6, 1, 1); g.fillRect(5, 3.6, 1, 1);
+    } else if (o === 'SR') {
+      g.fillStyle = '#c8102e'; g.fillRect(0, 0, 18, 4);
+      g.fillStyle = '#0c4076'; g.fillRect(0, 4, 18, 4);
+      g.fillStyle = '#f8fafc'; g.fillRect(0, 8, 18, 4);
+    } else if (o === 'BG') {
+      g.fillStyle = '#f8fafc'; g.fillRect(0, 0, 18, 4);
+      g.fillStyle = '#00966e'; g.fillRect(0, 4, 18, 4);
+      g.fillStyle = '#d62612'; g.fillRect(0, 8, 18, 4);
+    } else if (o === 'GR') {
+      for (let i = 0; i < 6; i++) {
+        g.fillStyle = i % 2 === 0 ? '#0d5eaf' : '#f8fafc';
+        g.fillRect(0, i * 2, 18, 2);
+      }
+      g.fillStyle = '#0d5eaf'; g.fillRect(0, 0, 7, 7);
+      g.fillStyle = '#f8fafc'; g.fillRect(2.7, 0, 1.6, 7); g.fillRect(0, 2.7, 7, 1.6);
+    } else if (o === 'RO') {
+      g.fillStyle = '#002b7f'; g.fillRect(0, 0, 6, 12);
+      g.fillStyle = '#fcd116'; g.fillRect(6, 0, 6, 12);
+      g.fillStyle = '#ce1126'; g.fillRect(12, 0, 6, 12);
     } else {
-      g.fillStyle = EF.NATIONS[o] ? EF.NATIONS[o][1] : '#94a3b8';
+      const nat = (EF.BASE_NATIONS && EF.BASE_NATIONS[o]) || EF.NATIONS[o];
+      g.fillStyle = nat ? nat[1] : '#94a3b8';
       g.fillRect(0, 0, 18, 12);
     }
     g.strokeStyle = 'rgba(0,0,0,0.45)'; g.lineWidth = 1; g.strokeRect(0.5, 0.5, 17, 11);
@@ -144,7 +173,7 @@
 
   EF.FLAGS = {};
   EF.FLAG_U = {};
-  Object.keys(EF.NATIONS).forEach(o => {
+  Object.keys(EF.BASE_NATIONS || EF.NATIONS).forEach(o => {
     const c = drawFlag(o);
     EF.FLAGS[o] = c;
     EF.FLAG_U[o] = c.toDataURL();

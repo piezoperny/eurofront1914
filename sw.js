@@ -1,4 +1,4 @@
-const CACHE_NAME = 'eurofront1914-v14.0.0';
+const CACHE_NAME = 'eurofront1914-v15.0.0';
 
 const PRECACHE_ASSETS = [
   './',
@@ -12,6 +12,8 @@ const PRECACHE_ASSETS = [
   './icons/apple-touch-icon.png',
   './js/core/constants.js',
   './js/maps/europe1914.js',
+  './js/maps/europe1917.js',
+  './js/maps/balkan1912.js',
   './js/engine/map-builder.js',
   './js/engine/state.js',
   './js/engine/ministry.js',

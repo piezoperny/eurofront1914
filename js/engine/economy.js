@@ -174,6 +174,11 @@
       g.p += 2;
       g.ps.push(['Belligerent Power prestige', 2]);
     }
+    if (EF.CUR_MAP && EF.CUR_MAP.bonusGold && EF.CUR_MAP.bonusGold[o] && my.length) {
+      const [lbl, amt] = EF.CUR_MAP.bonusGold[o];
+      g.p += amt;
+      g.ps.push([lbl, amt]);
+    }
 
     const by = new Array(EF.U_LEN).fill(0);
     let n = 0;

@@ -121,6 +121,9 @@
   EF.buildMap = function (mapId) {
     const map = EF.MAPS[mapId || 'europe1914'];
     EF.CUR_MAP = map;
+    if (map.NATIONS) EF.NATIONS = map.NATIONS;
+    if (map.NS) EF.NS = map.NS;
+    if (EF.clearRenderCaches) EF.clearRenderCaches();
     const W = (EF.W = map.W);
     const H = (EF.H = map.H);
     const px = (EF.px = map.px);
