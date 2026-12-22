@@ -759,8 +759,8 @@
     const ev = G.ecoV || (G.ecoV = EF.econ(G.me)), nt = d2 => d2.p - d2.c, fmt = v => (v >= 0 ? '+' : '') + v.toFixed(1);
     const sh = G.shortages[G.me] || {};
     if (!ecoKey) {
-      hset('gd', `<span class="rc ${sh.g ? 'short' : ''}" data-r="g">${EF.ri('g', 18)} ${Math.floor(G.g[G.me])}<small class="${nt(ev.g) < 0 ? 'neg' : 'pos'}">${fmt(nt(ev.g))}</small></span>`);
-      hset('rs', EF.RK.map(r => `<span class="rc ${sh[r] ? 'short' : ''}" data-r="${r}">${EF.ri(r, 18)} ${Math.floor(G.rs[G.me][r])}<small class="${nt(ev.R[r]) < 0 ? 'neg' : 'pos'}">${fmt(nt(ev.R[r]))}</small></span>`).join(''));
+      hset('gd', `<span class="rc ${sh.g ? 'short' : ''}" data-r="g">${EF.ri('g', 18)}<b>${Math.floor(G.g[G.me])}</b><small class="${nt(ev.g) < 0 ? 'neg' : 'pos'}">${fmt(nt(ev.g))}</small></span>`);
+      hset('rs', EF.RK.map(r => `<span class="rc ${sh[r] ? 'short' : ''}" data-r="${r}">${EF.ri(r, 18)}<b>${Math.floor(G.rs[G.me][r])}</b><small class="${nt(ev.R[r]) < 0 ? 'neg' : 'pos'}">${fmt(nt(ev.R[r]))}</small></span>`).join(''));
     }
     const unread = Math.max(0, (G.news || []).length - (G.newsRead || 0));
     $('nbadge').textContent = unread || '';
