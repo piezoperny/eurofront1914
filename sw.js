@@ -1,4 +1,4 @@
-const CACHE_NAME = 'eurofront1914-v16.0.0';
+const CACHE_NAME = 'eurofront1914-v17.0.0';
 
 const PRECACHE_ASSETS = [
   './',

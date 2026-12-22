@@ -1,8 +1,8 @@
 (function () {
   const EF = (window.EF = window.EF || {});
 
-  EF.TRUCE_DAYS = 10;
-  EF.TRIBUTE_DAYS = 10;
+  EF.TRUCE_DAYS = 35;
+  EF.TRIBUTE_DAYS = 35;
 
   EF.pairKey = (a, b) => (a < b ? `${a}_${b}` : `${b}_${a}`);
 
@@ -256,7 +256,7 @@
     if (toO === G.me) {
       if ((G.offers || []).some(x => x.from === fromO && x.type === 'peace')) return false;
       const summary = EF.formatPeaceSummary(fromO, toO, terms);
-      G.offers.push({ from: fromO, type: 'peace', terms, summary, exp: G.t + 80 });
+      G.offers.push({ from: fromO, type: 'peace', terms, summary, exp: G.t + 240 });
       G.dh = '';
       if (EF.SFX) EF.SFX.play('telegraph');
       EF.log(`${EF.NATIONS[fromO][0]} offers ${summary}.`);
@@ -268,7 +268,7 @@
       return true;
     }
     if (fromO === G.me) {
-      G.cd[toO] = G.t + 15;
+      G.cd[toO] = G.t + 50;
       EF.log(`${EF.NATIONS[toO][0]} rejected your peace terms (${ev.reason})`);
     }
     return false;

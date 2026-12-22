@@ -13,50 +13,50 @@
     entrench: {
       id: 'entrench', track: 'trench', tier: 1, req: null,
       name: 'Entrenchment',
-      desc: 'Stationary garrisons & halted armies dig in for up to +25% defense over 2 days.',
-      cost: { g: 110, f: 10, w: 6 }, days: 5
+      desc: 'Stationary garrisons & halted armies dig in for up to +25% defense over 8 days.',
+      cost: { g: 95, f: 10, w: 6 }, days: 20
     },
     storm: {
       id: 'storm', track: 'trench', tier: 2, req: 'entrench',
       name: 'Stormtrooper Tactics',
       desc: 'Combined Infantry + Artillery attacks ignore 1 Fortress level and gain +15% attack.',
-      cost: { g: 210, s: 14, f: 10 }, days: 9
+      cost: { g: 175, s: 14, f: 10 }, days: 36
     },
     mob_armor: {
       id: 'mob_armor', track: 'armor', tier: 1, req: null,
       name: 'Mobile Armor',
       desc: 'Unlocks Light Tank and reduces mechanized Oil upkeep by 20%.',
-      cost: { g: 130, s: 10, o: 8 }, days: 6, unlocks: [4]
+      cost: { g: 110, s: 10, o: 8 }, days: 24, unlocks: [4]
     },
     heavy_brk: {
       id: 'heavy_brk', track: 'armor', tier: 2, req: 'mob_armor',
       name: 'Heavy Breakthrough',
       desc: 'Unlocks Heavy Tank and Railgun siege deployment.',
-      cost: { g: 250, s: 18, o: 12, c: 8 }, days: 11, unlocks: [5, 6]
+      cost: { g: 210, s: 16, o: 12, c: 8 }, days: 44, unlocks: [5, 6]
     },
     aviation: {
       id: 'aviation', track: 'air', tier: 1, req: null,
       name: 'Military Aviation & Patrols',
       desc: 'Unlocks Airplane and automatic fighter interception (−50% incoming air damage in range).',
-      cost: { g: 125, o: 10, w: 8 }, days: 6, unlocks: [7]
+      cost: { g: 105, o: 10, w: 8 }, days: 24, unlocks: [7]
     },
     strat_bomb: {
       id: 'strat_bomb', track: 'air', tier: 2, req: 'aviation',
       name: 'Strategic Bombing',
       desc: '+35 px air strike & recon range; air raids can damage enemy Industry or Railways.',
-      cost: { g: 230, o: 16, w: 10 }, days: 10
+      cost: { g: 195, o: 14, w: 10 }, days: 40
     },
     uboat: {
       id: 'uboat', track: 'admiralty', tier: 1, req: null,
       name: 'U-Boat Wolfpacks',
       desc: 'Unlocks Submarine and grants +25% attack vs. Battleships & unescorted sea convoys.',
-      cost: { g: 120, s: 10, o: 8 }, days: 5, unlocks: [8]
+      cost: { g: 100, s: 10, o: 8 }, days: 20, unlocks: [8]
     },
     war_bonds: {
       id: 'war_bonds', track: 'admiralty', tier: 2, req: 'uboat',
       name: 'War Bonds & Rationing',
       desc: '+15% national resource output and −50% merchant embargo spread penalty.',
-      cost: { g: 220, c: 12, f: 12 }, days: 9
+      cost: { g: 185, c: 12, f: 12 }, days: 36
     }
   };
 
@@ -140,12 +140,12 @@
     G.tstat[o][key] = (G.tstat[o][key] || 0) + delta;
   };
 
-  // Campaign-day elapsed discount: -5% every 30 days, capped at -40% (independent of calendar years)
+  // Campaign-day elapsed discount: -5% every 120 days, capped at -40% (independent of calendar years)
   EF.docDiscount = function () {
     const G = EF.G;
     if (!G) return 0;
     const days = EF.dayNum(G.t);
-    return Math.min(0.40, Math.floor(days / 30) * 0.05);
+    return Math.min(0.40, Math.floor(days / 120) * 0.05);
   };
 
   EF.docCost = function (id) {
@@ -277,20 +277,27 @@
     RO: ['entrench', 'mob_armor', 'storm', 'war_bonds', 'uboat', 'aviation', 'heavy_brk', 'strat_bomb']
   };
 
-  EF.aiResearch = function (o) {
+  // Next eligible (prereq met, not yet researched) Doctrine for AI budgeting & market buying
+  EF.aiNextDoc = function (o) {
     const G = EF.G;
-    if (!G || !EF.mine(o).length) return;
+    if (!G || !EF.mine(o).length) return null;
     EF.ensureMinistry(G);
-    if (G.doc[o].act) return;
+    if (G.doc[o].act) return null;
     const order = AI_DOC_PREF[o] || EF.DOC_LIST.map(d => d.id);
-    // Keep a small gold buffer so AI doesn't starve construction/recruitment
-    if (G.g[o] < 135) return;
     for (let i = 0; i < order.length; i++) {
-      const id = order[i];
-      if (EF.canResearch(o, id)) {
-        EF.startResearch(o, id);
-        return;
-      }
+      const id = order[i], d = EF.DOCTRINES[id];
+      if (!d || G.doc[o].done[id]) continue;
+      if (d.req && !G.doc[o].done[d.req]) continue;
+      return { id, cost: EF.docCost(id) };
+    }
+    return null;
+  };
+
+  EF.aiResearch = function (o) {
+    const nxt = EF.aiNextDoc(o);
+    if (!nxt) return;
+    if (EF.canResearch(o, nxt.id) && EF.G.g[o] >= (nxt.cost.g || 0) + 12) {
+      EF.startResearch(o, nxt.id);
     }
   };
 
@@ -591,7 +598,7 @@
     EF.ensureMinistry(G);
     const es = G.evState;
     // Space events at least 8 days apart so the player isn't spammed
-    if (curDay - (es.lastDay ?? -10) < 8) return;
+    if (curDay - (es.lastDay ?? -30) < 30) return;
     const cand = EF.EVENTS.filter(ev => !es.fired[ev.id] && curDay >= ev.minDay && ev.cond(G, G.me));
     if (!cand.length) return;
     const ev = cand[0];

@@ -2,7 +2,7 @@
   const EF = (window.EF = window.EF || {});
 
   EF.SPY_HIRE_COST = 30;
-  EF.SPY_COST = { counter: 0.8, intel: 0.8, eco: 1.5, mil: 2.0 };
+  EF.SPY_COST = { counter: 0.25, intel: 0.25, eco: 0.45, mil: 0.6 };
   EF.SPY_LABEL = {
     counter: 'Counter-Espionage',
     intel: 'Intelligence',

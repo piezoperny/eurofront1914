@@ -30,7 +30,7 @@
 
   EF.eff = (h, m) => (0.45 + 0.55 * h) * (0.6 + 0.4 * m);
   const rnd = () => 0.88 + Math.random() * 0.24;
-  const RND = 0.9;
+  const RND = 2.7;
   EF.hcol = v => (v > 0.66 ? '#4ade80' : v > 0.33 ? '#fbbf24' : '#f87171');
 
   EF.pw = function (a, b, d, fw = 12, owner) {
@@ -1006,7 +1006,7 @@
     }
     if (q === G.me) {
       if (R[o][q] === type || G.offers.some(x => x.from === o)) return;
-      G.offers.push({ from: o, type, exp: G.t + 80 });
+      G.offers.push({ from: o, type, exp: G.t + 240 });
       G.dh = '';
       EF.log(`${EF.NATIONS[o][0]} proposes ${{ peace: 'a ceasefire', pact: 'a non-aggression pact', ally: 'an alliance' }[type]}.`);
       return;
@@ -1053,8 +1053,8 @@
     if (curDay > (G.lastDay ?? -1)) {
       G.lastDay = curDay;
       if (curDay > 0) {
-        if (EF.resolveDailySpies) EF.resolveDailySpies();
-        if (curDay % 4 === 0 && curDay !== G.lastSurveyDay) {
+        if (curDay % 4 === 0 && EF.resolveDailySpies) EF.resolveDailySpies();
+        if (curDay % 14 === 0 && curDay !== G.lastSurveyDay) {
           G.lastSurveyDay = curDay;
           if (EF.publishDailySurvey) EF.publishDailySurvey(curDay);
         }
@@ -1275,7 +1275,7 @@
       const m = EF.M[i];
       if (m.embState === 'marching' && m.coastK != null && m.k >= m.coastK) {
         m.k = m.coastK; m.halted = true; m.embState = 'embarking'; m.coastK = null;
-        let dur = (m.f.port >= 2) ? 1.8 : (m.f.port === 1) ? 3.2 : 7.5;
+        let dur = (m.f.port >= 2) ? 5.5 : (m.f.port === 1) ? 10 : 22;
         if (EF.hasTrad && EF.hasTrad(m.o, 'naval')) dur *= 0.65;
         m.embark = { end: G.t + dur, max: dur, port: m.f.port || 0 };
         if (m.o === G.me) EF.log(`Troops from ${m.f.n} began embarkation (${m.embark.port ? 'naval port' : 'beach'}).`);
@@ -1292,8 +1292,8 @@
         m.ent = 0;
         const fmMul = m.forced ? 1.5 : 1;
         if (m.forced) {
-          m.mo = Math.max(0.1, m.mo - 0.045 * dayDt);
-          m.hp = Math.max(0.15, m.hp - 0.02 * dayDt);
+          m.mo = Math.max(0.1, m.mo - 0.015 * dayDt);
+          m.hp = Math.max(0.15, m.hp - 0.007 * dayDt);
           if (m.hp <= 0.2) {
             m.forced = false;
             if (m.o === G.me) EF.log('Forced march halted: troops exhausted!');
@@ -1341,8 +1341,8 @@
       if (q.o0 === 'SEA') {
         if (!EF.BT.some(b => b.p === q)) {
           const vetMul = EF.hasTrad && EF.hasTrad(q.o, 'veterans') ? 1.15 : 1;
-          q.hp = Math.min(1, q.hp + 0.015 * dayDt);
-          q.mo = Math.min(1, q.mo + 0.025 * dayDt * vetMul);
+          q.hp = Math.min(1, q.hp + 0.005 * dayDt);
+          q.mo = Math.min(1, q.mo + 0.008 * dayDt * vetMul);
         }
         return;
       }
@@ -1354,31 +1354,31 @@
       if (q.o !== 'NE' && !sh.f) {
         q.ap += dt * EF.autoRate(q);
         if (q.ap >= 1) {
-          if (G.rs[q.o] && G.rs[q.o].f >= 1 && G.g[q.o] > 1) {
+          if (G.rs[q.o] && G.rs[q.o].f >= 6 && G.g[q.o] > 1) {
             q.ap -= 1;
-            G.rs[q.o].f -= 1; // Single exact 1-Food cost per militia!
+            G.rs[q.o].f -= 1; // Single exact 1-Food cost per militia (preserves 5-Food safety reserve)
             const u = new Array(EF.U_LEN).fill(0); u[0] = 1;
             EF.addTo(q, q.o, u, 1, Math.max(0.6, q.st));
           } else q.ap = 1;
         }
       }
       if (EF.tot(q.u) > 0 && EF.hasDoc && EF.hasDoc(q.o, 'entrench')) {
-        q.ent = Math.min(1, (q.ent || 0) + dayDt / 2);
+        q.ent = Math.min(1, (q.ent || 0) + dayDt / 8);
       } else if (!EF.tot(q.u)) {
         q.ent = 0;
       }
       const canRepair = !sh.s && !sh.w;
-      if (canRepair) q.hp = Math.min(1, q.hp + 0.018 * dayDt * (1 + (q.ind || 0) * 0.5));
-      if (!sh.f) q.mo = Math.min(1, q.mo + 0.03 * dayDt * vetMul);
+      if (canRepair) q.hp = Math.min(1, q.hp + 0.006 * dayDt * (1 + (q.ind || 0) * 0.5));
+      if (!sh.f) q.mo = Math.min(1, q.mo + 0.01 * dayDt * vetMul);
       const acBonus = 1 + Math.min(1.5, ((q.u[2] || 0) * 2 + EF.tot(q.u)) / 8);
-      const stMul = sh.g ? -0.03 : (canRepair ? 0.008 * acBonus * belMul : 0.004 * acBonus * belMul);
+      const stMul = sh.g ? -0.009 : (canRepair ? 0.0025 * acBonus * belMul : 0.0012 * acBonus * belMul);
       q.st = Math.max(0.1, Math.min(1, q.st + dayDt * stMul));
       Object.entries(q.alq).forEach(([ao, h]) => {
         const avMul = EF.hasTrad && EF.hasTrad(ao, 'veterans') ? 1.15 : 1;
-        if (canRepair) h.hp = Math.min(1, h.hp + 0.01 * dayDt);
-        if (!sh.f) h.mo = Math.min(1, h.mo + 0.018 * dayDt * avMul);
+        if (canRepair) h.hp = Math.min(1, h.hp + 0.0035 * dayDt);
+        if (!sh.f) h.mo = Math.min(1, h.mo + 0.006 * dayDt * avMul);
       });
-      if (q.st < 0.3 && q.o !== 'NE' && Math.random() < dt * (0.3 - q.st) * 0.05) rebels(q);
+      if (q.st < 0.3 && q.o !== 'NE' && Math.random() < dt * (0.3 - q.st) * 0.015) rebels(q);
     });
 
     EF.M.forEach(m => {
@@ -1387,18 +1387,18 @@
       const vetMul = EF.hasTrad && EF.hasTrad(m.o, 'veterans') ? 1.15 : 1;
       const isSeaM = m.f.o0 === 'SEA' || m.t.o0 === 'SEA';
       if (m.halted) {
-        if (!sh.s && !sh.w) m.hp = Math.min(1, m.hp + 0.01 * dayDt);
-        if (!sh.f) m.mo = Math.min(1, m.mo + 0.02 * dayDt * vetMul);
+        if (!sh.s && !sh.w) m.hp = Math.min(1, m.hp + 0.0035 * dayDt);
+        if (!sh.f) m.mo = Math.min(1, m.mo + 0.007 * dayDt * vetMul);
         if (!isSeaM && !m.embark && EF.hasDoc && EF.hasDoc(m.o, 'entrench')) {
-          m.ent = Math.min(1, (m.ent || 0) + dayDt / 2);
+          m.ent = Math.min(1, (m.ent || 0) + dayDt / 8);
         }
       } else if (!sh.f) {
-        m.mo = Math.min(1, m.mo + 0.006 * dayDt * vetMul);
+        m.mo = Math.min(1, m.mo + 0.002 * dayDt * vetMul);
       }
     });
 
     if ((G.pht = (G.pht || 0) - dt) < 0) {
-      G.pht = 1.5;
+      G.pht = 6.0;
       EF.RK.forEach(r => {
         const a = G.ph[r] || (G.ph[r] = []);
         a.push(G.px[r]);
@@ -1406,7 +1406,7 @@
       });
     }
 
-    if ((G.et = (G.et || 0) - dt) < 0) { G.et = 0.5; EF.refreshEco(); }
+    if ((G.et = (G.et || 0) - dt) < 0) { G.et = 1.5; EF.refreshEco(); }
 
     // Nation economy integration (exact per-day rate * dayDt) & Shortage Penalties
     EF.NS.forEach(o => {
@@ -1417,9 +1417,9 @@
 
       // Food shortage: decays morale on BOTH garrisons and field armies, and ONLY human troops (Infantry/Cavalry) desert
       if (sh.f && ev.n > 0) {
-        EF.mine(o).forEach(q => { q.mo = Math.max(0.08, q.mo - 0.08 * dayDt); });
-        EF.M.forEach(m => { if (m.o === o) m.mo = Math.max(0.08, m.mo - 0.08 * dayDt); });
-        const desertRate = ev.n * 0.004 * dayDt;
+        EF.mine(o).forEach(q => { q.mo = Math.max(0.08, q.mo - 0.025 * dayDt); });
+        EF.M.forEach(m => { if (m.o === o) m.mo = Math.max(0.08, m.mo - 0.025 * dayDt); });
+        const desertRate = ev.n * 0.0012 * dayDt;
         let nd = Math.floor(desertRate) + (Math.random() < desertRate % 1 ? 1 : 0);
         while (nd-- > 0) {
           const ps = EF.mine(o).filter(q => q.mo <= 0.25 && (q.u[0] > 1 || q.u[1] > 0));
@@ -1435,7 +1435,7 @@
       }
     });
 
-    EF.RK.forEach(r => { G.px[r] += (EF.BP[r] - G.px[r]) * 0.03 * dt; });
+    EF.RK.forEach(r => { G.px[r] += (EF.BP[r] - G.px[r]) * 0.01 * dt; });
     const no = G.offers.length;
     G.offers = G.offers.filter(x => G.t < x.exp);
     if (G.offers.length !== no) G.dh = '';

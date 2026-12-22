@@ -111,3 +111,18 @@ Replaces binary 1-click white peace with a fast, 3-clause negotiation card evalu
 ### 3. End-of-Campaign Timeline Replay & Persistent Achievements
 - **Animated Frontline Replay:** Day-by-day timelapse minimap on the Victory/Defeat screen showing borders, capital falls, and major battles from August 1914 to war's end.
 - **Command Dossier Achievements:** Persistent `localStorage` medals across campaigns (e.g., *Victory before Christmas 1914*, *Balkan Lion*, *Silent Hunter*, *No Allies Needed*).
+
+---
+
+## v17.0 — Grand Campaign 4-Hour Pacing & Strategic AI Overhaul *(Shipped)*
+
+### 1. Authentic 4-Hour Max-Speed WWI Campaign Pacing (`32×`)
+- **4-Year Grand Strategy Clock:** Re-calibrated simulation speed (`EF.BASE = 0.006`: `7.8s/day` at `32×`, so a full 1,500–1,900 day WWI war spans **~3.5–4.2 hours at max speed**).
+- **Harmonized Wartime Cadence:** Scaled army march speeds (`EF.SPD = 5.4`), combat rounds (`RND = 2.7`), artillery/air bombardment salvos (`EF.ACD = 7.0`), embarkation, construction, training, Doctrine research (`20–44` days, `−5%` discount every `120` days), 35-day Truces/Tributes, biweekly Gazette editions, and daily upkeep/income rates to match a true multi-year 1914–1918 war.
+- **Europe 1917 Rebalance:** Added historically occupied Romania (`rmn: 'AH'`) and reinforced Central Powers Hindenburg & Eastern fortified lines so both coalitions contest late-war Europe evenly.
+
+### 2. Strategic AI Overhaul
+- **Tech & Industry Lv 2 Budgeting:** AI now reserves Gold (`EF.aiNextDoc`) for Doctrines and core `Industry Lv 2` upgrades instead of draining its treasury on endless early-game Infantry, raising AI doctrine completion from ~1.0 to **5–8 Doctrines** per campaign and unlocking Heavy Tanks, Railguns, Airplanes, Submarines, and Battleships.
+- **Food & Oil Logistics Protection:** Added a 5-Food safety reserve guard for passive militia auto-spawn, balanced Oil province output (+25%) and Industry/Aerodrome Oil upkeep, and upgraded AI Stock Market logic to urgently purchase Food, Oil, and Doctrine-required resources.
+- **Frontline Concentration & Decisive War Commitment:** AI continuously funnels interior reserves to active fronts (and allied fronts when lacking a direct border), builds Railways on `Ind Lv 2` hubs for Railgun deployment, launches up to 3 coordinated assaults per cycle, avoids FFA pact-locks, and fights decisive wars to completion rather than spamming premature White Peaces.
+

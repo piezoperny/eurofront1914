@@ -162,8 +162,8 @@
     my.forEach(p => {
       const pb = 1 + (p.port || 0) * 0.2 * navalPortMul;
       const m = EF.bm(p) * EF.pm(p) * am * pb;
-      const gp = p.v * EF.INC * m * 1.5 + (p.cap ? 1.5 * am : 0);
-      const rp = p.v * 0.3 * m * 1.5 * resDocMul;
+      const gp = p.v * EF.INC * m * 1.5 + (p.cap ? 0.45 * am : 0);
+      const rp = p.v * 0.095 * (p.r === 'o' ? 1.25 : 1) * m * 1.5 * resDocMul;
       g.p += gp;
       g.ps.push([p.n + (p.cap ? ' ★' : ''), gp]);
       R[p.r].p += rp;
@@ -171,8 +171,8 @@
     });
 
     if (EF.hasTrad && EF.hasTrad(o, 'bellig') && my.length) {
-      g.p += 2;
-      g.ps.push(['Belligerent Power prestige', 2]);
+      g.p += 0.6;
+      g.ps.push(['Belligerent Power prestige', 0.6]);
     }
     if (EF.CUR_MAP && EF.CUR_MAP.bonusGold && EF.CUR_MAP.bonusGold[o] && my.length) {
       const [lbl, amt] = EF.CUR_MAP.bonusGold[o];
@@ -212,12 +212,12 @@
       if ((p.inf || 0) >= 2) railLv++;
     });
 
-    if (bl) { const bc = bl * 0.3; R.f.c += bc; R.f.cs['Barracks upkeep'] = bc; }
-    if (indLv) { const oc = indLv * 0.2; R.o.c += oc; R.o.cs['Industry fuel (oil)'] = oc; }
-    if (aeroLv) { const ac = aeroLv * 0.15; R.o.c += ac; R.o.cs['Aerodromes (oil)'] = ac; }
-    if (railLv) { const cc = railLv * 0.2; R.c.c += cc; R.c.cs['Railroad fuel (coal)'] = cc; }
+    if (bl) { const bc = bl * 0.06; R.f.c += bc; R.f.cs['Barracks upkeep'] = bc; }
+    if (indLv) { const oc = indLv * 0.025; R.o.c += oc; R.o.cs['Industry fuel (oil)'] = oc; }
+    if (aeroLv) { const ac = aeroLv * 0.02; R.o.c += ac; R.o.cs['Aerodromes (oil)'] = ac; }
+    if (railLv) { const cc = railLv * 0.05; R.c.c += cc; R.c.cs['Railroad fuel (coal)'] = cc; }
     if (portLv) {
-      const fp = portLv * 0.4 * navalPortMul * resDocMul, gp = portLv * 0.3 * navalPortMul;
+      const fp = portLv * 0.14 * navalPortMul * resDocMul, gp = portLv * 0.10 * navalPortMul;
       R.f.p += fp; R.f.ps.push(['Port fisheries', fp]);
       g.p += gp; g.ps.push(['Port maritime commerce', gp]);
     }
@@ -330,7 +330,7 @@
       if (G.g[o] < cost) return false;
       G.g[o] -= cost;
     }
-    G.mktOrders.push({ id: ++EF.ord_id, o, r, side, qty, px, exp: G.t + 12 });
+    G.mktOrders.push({ id: ++EF.ord_id, o, r, side, qty, px, exp: G.t + 45 });
     return true;
   };
 

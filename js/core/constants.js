@@ -3,12 +3,13 @@
   EF.MAPS = EF.MAPS || {};
 
   // Logical map dimensions & simulation time constants
+  // At 32x max speed: 1 day = 7.81 real sec -> 4 real hours = 1,843 days (~5 yrs, Aug 1914 - Aug 1919)
   EF.W = 868;
   EF.H = 872;
-  EF.BASE = 0.0625; // G.t units per real second at 1x speed
-  EF.DAY_T = 1.5;   // 1 in-game day = 1.5 G.t units (24 real seconds at 1x)
-  EF.INC = 0.4;
-  EF.SPD = 18;
+  EF.BASE = 0.006;  // G.t units per real second at 1x speed (250s/day at 1x, 7.8s/day at 32x)
+  EF.DAY_T = 1.5;   // 1 in-game day = 1.5 G.t units
+  EF.INC = 0.12;
+  EF.SPD = 5.4;
   EF.U_LEN = 10;
 
   // Ranges & bombardment cooldown (in G.t; 1.5 G.t = 1 game day)
@@ -18,7 +19,7 @@
   EF.PRANGE2 = 215;  // Airplane from Aerodrome Lv2
   EF.AIR_HOP = 380;  // Max direct air-rebase hop between Aerodromes
   EF.SRANGE = 95;    // Battleship
-  EF.ACD = 3.0;      // Bombardment salvo cooldown in G.t (2 game days = 48s at 1x)
+  EF.ACD = 7.0;      // Bombardment salvo cooldown in G.t (~4.7 game days = 44s at 32x)
 
   EF.BASE_NATIONS = {
     UK:  ['Britain', '#c9605a'],
@@ -94,21 +95,21 @@
   ];
 
   // Training duration in G.t (1.5 G.t = 1 day)
-  EF.TT = [2.4, 4.0, 4.5, 6.0, 8.5, 13.5, 16.0, 11.0, 9.5, 16.5];
+  EF.TT = [8.5, 14.0, 16.0, 21.0, 30.0, 48.0, 56.0, 38.0, 34.0, 58.0];
 
-  // True per-day upkeep in Gold and Resources
-  EF.UP = [0.03, 0.05, 0.06, 0.07, 0.10, 0.16, 0.18, 0.12, 0.11, 0.16];
+  // True per-day upkeep in Gold and Resources (scaled for ~1,500-day WWI campaign)
+  EF.UP = [0.008, 0.013, 0.015, 0.018, 0.025, 0.04, 0.045, 0.03, 0.028, 0.04];
   EF.UP_RES = [
-    { f: 0.025 },
-    { f: 0.035, w: 0.005 },
-    { o: 0.015, s: 0.005 },
-    { f: 0.02, c: 0.015 },
-    { o: 0.025, c: 0.01 },
-    { o: 0.045, c: 0.02 },
-    { c: 0.04, o: 0.015, s: 0.01 },
-    { o: 0.035, w: 0.01 },
-    { o: 0.025, c: 0.01 },
-    { c: 0.035, o: 0.02, w: 0.005 }
+    { f: 0.0028 },
+    { f: 0.0045, w: 0.0012 },
+    { o: 0.0035, s: 0.0012 },
+    { f: 0.0025, c: 0.0035 },
+    { o: 0.0055, c: 0.0022 },
+    { o: 0.010, c: 0.0045 },
+    { c: 0.009, o: 0.0035, s: 0.0022 },
+    { o: 0.008, w: 0.0022 },
+    { o: 0.0055, c: 0.0022 },
+    { c: 0.008, o: 0.0045, w: 0.0012 }
   ];
 
   EF.RK = ['s', 'c', 'o', 'f', 'w'];
@@ -117,21 +118,21 @@
   EF.BP = { s: 4, c: 3, o: 6, f: 2, w: 3 };
 
   // Passive militia generation period (in G.t) by Barracks level
-  EF.PERIOD = [36, 18, 10];
+  EF.PERIOD = [144, 72, 40];
 
   // Buildings
   EF.MXL = { wall: 3, ind: 2, inf: 2, bar: 2, port: 2, aero: 2 };
   EF.CDUR = {
-    wall: n => 6 * n,
-    ind:  n => 12 * n,
-    inf:  n => (n === 1 ? 10 : 20),
-    bar:  n => 8 * n,
-    port: n => 10 * n,
-    aero: n => 9 * n
+    wall: n => 20 * n,
+    ind:  n => 36 * n,
+    inf:  n => (n === 1 ? 32 : 64),
+    bar:  n => 26 * n,
+    port: n => 32 * n,
+    aero: n => 28 * n
   };
   EF.cCost = (k, n) => {
     if (k === 'wall') return { g: 50 * n };
-    if (k === 'ind')  return { g: 100 * n };
+    if (k === 'ind')  return { g: 85 * n };
     if (k === 'bar')  return { g: 60 * n, w: 3 * n };
     if (k === 'port') return { g: 70 * n, w: 3 * n, s: 2 * n };
     if (k === 'aero') return { g: 65 * n, w: 3 * n, s: 2 * n };
@@ -139,11 +140,11 @@
   };
   EF.IM = [1, 1.4, 2.2];
 
-  // AI difficulty presets
+  // AI difficulty presets (per = AI think interval in G.t)
   EF.DF = [
-    { inc: 0.75, thr: 1.75, per: 10,  mis: 0.30, dip: 0.25, war: 0.10, betray: 0.00, spy: 0.08 },
-    { inc: 1.00, thr: 1.35, per: 7,   mis: 0.12, dip: 0.40, war: 0.25, betray: 0.00, spy: 0.20 },
-    { inc: 1.15, thr: 1.18, per: 5,   mis: 0.04, dip: 0.55, war: 0.45, betray: 0.03, spy: 0.35 },
-    { inc: 1.35, thr: 1.05, per: 3.5, mis: 0.00, dip: 0.70, war: 0.70, betray: 0.08, spy: 0.55 }
+    { inc: 0.82, thr: 1.42, per: 30, mis: 0.22, dip: 0.28, war: 0.18, betray: 0.00, spy: 0.08 },
+    { inc: 1.00, thr: 1.16, per: 21, mis: 0.08, dip: 0.42, war: 0.34, betray: 0.00, spy: 0.20 },
+    { inc: 1.15, thr: 1.04, per: 15, mis: 0.02, dip: 0.56, war: 0.52, betray: 0.04, spy: 0.35 },
+    { inc: 1.32, thr: 0.96, per: 11, mis: 0.00, dip: 0.70, war: 0.72, betray: 0.09, spy: 0.55 }
   ];
 })();

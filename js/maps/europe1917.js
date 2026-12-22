@@ -25,6 +25,7 @@
     bal: 'DE', // Ober Ost
     ser: 'AH', // Occupied Serbia
     alb: 'AH',
+    rmn: 'AH', // Occupied Romania (Bucharest fell Dec 1916)
     bul: 'OT'  // Central Powers Balkan corridor
   };
 
@@ -66,7 +67,7 @@
       if (!p) return;
       Object.assign(p, cfg);
     };
-    const frontForts = ['par', 'rhi', 'ben', 'bav', 'mil', 'ven', 'tyr', 'cro', 'gal', 'pol', 'bal', 'kie', 'thr', 'arm'];
+    const frontForts = ['par', 'rhi', 'ben', 'bav', 'mil', 'ven', 'tyr', 'cro', 'gal', 'pol', 'bal', 'kie', 'rmn', 'thr', 'arm'];
     frontForts.forEach(id => setBld(id, { walls: 2, inf: 2, ind: 1, ent: 0.85 }));
 
     ['lon', 'par', 'ber', 'vie', 'pet', 'rom', 'thr', 'bre'].forEach(id => {
@@ -75,6 +76,14 @@
       p.ind = 2; p.inf = 2; p.bar = 1; p.aero = 1;
       if (p.coastal) p.port = 2;
       p.u[0] = 8; p.u[3] = 2; p.u[4] = 1; p.u[7] = 1;
+    });
+
+    // Reinforce Central Powers Hindenburg & Eastern fortified lines for authentic 1917 deadlock
+    ['rhi', 'ben', 'bav', 'pol', 'bal', 'gal', 'tyr', 'rmn', 'bul', 'thr'].forEach(id => {
+      const p = P[id];
+      if (!p) return;
+      p.u[0] = Math.max(p.u[0], 7);
+      p.u[3] = Math.max(p.u[3], 2);
     });
 
     // Extra coastal ports & naval squadrons
@@ -88,7 +97,7 @@
 
     // AEF Expeditionary Force in Brest & Atlantic escort fleet
     if (P.bre) {
-      P.bre.u = [12, 0, 2, 3, 2, 0, 0, 2, 1, 2];
+      P.bre.u = [10, 0, 2, 3, 2, 0, 0, 2, 1, 2];
       P.bre.walls = 1; P.bre.ind = 2; P.bre.inf = 2; P.bre.port = 2; P.bre.aero = 1; P.bre.bar = 2;
     }
 
@@ -104,7 +113,7 @@
     desc: 'April 1917 late-war deadlock: entrenched frontlines, mid-tier Doctrines unlocked, US Expeditionary Force in Brest, and Revolutionary Russia.',
     startEpoch: Date.UTC(1917, 3, 6),
     NATIONS, NS,
-    bonusGold: { US: ['Atlantic AEF supply', 10] },
+    bonusGold: { US: ['Atlantic AEF supply', 3] },
     histRel,
     setup,
     W: base.W, H: base.H, px: base.px,
