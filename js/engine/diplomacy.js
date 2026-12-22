@@ -242,6 +242,9 @@
     );
     if (proposer === G.me || target === G.me) {
       EF.log(`Peace signed with ${EF.NATIONS[proposer === G.me ? target : proposer][0]} (${EF.TRUCE_DAYS}d Truce).`);
+      const meGained = (proposer === G.me && (cededToProp.length > 0 || (terms.repMode && terms.repMode !== 'none' && terms.repDir === 'demand'))) ||
+        (target === G.me && (cededToTgt.length > 0 || (terms.repMode && terms.repMode !== 'none' && terms.repDir === 'offer')));
+      if (meGained && EF.unlockAch) EF.unlockAch('iron_chancellor');
     }
     return true;
   };
@@ -255,6 +258,7 @@
       const summary = EF.formatPeaceSummary(fromO, toO, terms);
       G.offers.push({ from: fromO, type: 'peace', terms, summary, exp: G.t + 80 });
       G.dh = '';
+      if (EF.SFX) EF.SFX.play('telegraph');
       EF.log(`${EF.NATIONS[fromO][0]} offers ${summary}.`);
       return true;
     }

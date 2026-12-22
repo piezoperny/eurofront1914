@@ -938,15 +938,46 @@
     }).catch(() => {});
   }
 
+  function closeDossier() {
+    if (EF.stopReplay) EF.stopReplay();
+    $('dos').style.display = 'none';
+  }
+  EF.openDossier = function () {
+    const ach = EF.getAchievements ? EF.getAchievements() : {};
+    const count = Object.keys(ach).length;
+    const total = (EF.ACH || []).length;
+    const cards = (EF.ACH || []).map(a => {
+      const got = !!ach[a.id];
+      return `<div class="ach-card ${got ? 'done' : ''}"><b>${a.icon} ${a.name} ${got ? '<span style="color:#4ade80;float:right">✓</span>' : ''}</b><small>${a.desc}</small></div>`;
+    }).join('');
+    $('dosc').innerHTML = `<div class="row" style="justify-content:space-between;align-items:center"><b style="font-size:18px">🏅 Command Dossier (${count}/${total})</b><button id="dosx">Close</button></div><div class="mu" style="margin-top:4px">Persistent medals earned across all campaigns &amp; theaters.</div><div class="ach-grid">${cards}</div>`;
+    $('dos').style.display = 'flex';
+  };
+  EF.openReplay = function () {
+    if (!EF.G) return;
+    if (EF.recordDaySnapshot) EF.recordDaySnapshot(EF.dayNum(EF.G.t));
+    $('dosc').innerHTML = `<div class="row" style="justify-content:space-between;align-items:center"><b style="font-size:18px">🎬 Campaign Timeline Replay</b><button id="dosx">Close</button></div><div id="dos-rp"></div>`;
+    $('dos').style.display = 'flex';
+    if (EF.mountReplay) EF.mountReplay($('dos-rp'));
+  };
+
   EF.end = function (w, msg) {
     EF.G.over = 1; EF.sdel(EF.SK('auto'));
     $('abar').style.display = 'none'; $('fmenu').style.display = 'none';
+    if (EF.recordDaySnapshot) EF.recordDaySnapshot(EF.dayNum(EF.G.t), w ? 'Victory!' : 'Campaign Ended');
+    if (EF.checkAchievements) EF.checkAchievements(!!w);
     const r = EF.ranks().slice(0, 3).map((o, i) => `${i + 1}. ${EF.NATIONS[o][0]} (${EF.stats(o).score})`).join(' · ');
-    $('ovc').innerHTML = `<h2>${w ? 'Victory' : 'Defeat'}</h2><p>${msg || ''}</p><p class="mu">Final ranking: ${r}</p><button onclick="EF.menu()">Play again</button>`;
+    const newIds = (EF.G.newAch || []);
+    const achHTML = newIds.length
+      ? `<div class="note" style="margin:8px 0"><b>🏅 New Medals Earned</b><div class="row" style="margin-top:4px">${newIds.map(id => { const a = EF.ACH.find(x => x.id === id); return a ? `<span class="chip">${a.icon} ${a.name}</span>` : ''; }).join('')}</div></div>`
+      : '';
+    $('ovc').innerHTML = `<h2>${w ? 'Victory' : 'Defeat'}</h2><p>${msg || ''}</p><div id="ov-rp"></div>${achHTML}<p class="mu">Final ranking: ${r}</p><div class="row"><button class="pri" onclick="if(EF.stopReplay)EF.stopReplay();EF.menu()">Play again</button><button onclick="EF.openDossier()">🏅 Command Dossier</button></div>`;
     $('ov').style.display = 'flex';
+    if (EF.mountReplay) EF.mountReplay($('ov-rp'));
   };
 
   EF.start = function (me) {
+    if (EF.stopReplay) EF.stopReplay();
     try { const old = EF.sget(EF.SK('auto')); if (old) EF.sset(EF.SK('prev'), old); } catch (e) {}
     const mapId = $('maps') ? $('maps').value : 'europe1914';
     EF.buildMap(mapId);
@@ -999,6 +1030,7 @@
     });
 
     if (curMap && curMap.setup) curMap.setup(G);
+    if (EF.recordDaySnapshot) EF.recordDaySnapshot(0, 'Campaign Opening');
 
     EF.addNews('war', `${curMap ? curMap.name : 'Europe 1914'}: Mobilization!`,
       almode === 'hist'
@@ -1007,7 +1039,7 @@
       EF.NS);
 
     resize(); centerView(); EF.calcVis(); EF.refreshEco();
-    $('ov').style.display = 'none'; $('sb').style.display = 'none'; $('ev').style.display = 'none'; closePeaceModal();
+    $('ov').style.display = 'none'; $('sb').style.display = 'none'; $('ev').style.display = 'none'; closePeaceModal(); closeDossier();
     EF.log(`You lead ${EF.NATIONS[me][0]}. Good luck.`);
     EF.ui(true);
   };
@@ -1027,8 +1059,11 @@
       : (PWA.prompt && !PWA.isStandalone()
           ? '<button onclick="EF.installPWA()" class="pri" style="padding:5px 10px;font-size:12px">📲 Install App</button>'
           : (PWA.isStandalone() || PWA.ready ? '<span class="chip">✓ Offline Ready</span>' : ''));
+    const achCount = EF.getAchievements ? Object.keys(EF.getAchievements()).length : 0;
+    const achTotal = (EF.ACH || []).length || 8;
+    const dosBtn = `<button onclick="EF.openDossier()" style="padding:5px 10px;font-size:12px">🏅 Dossier ${achCount}/${achTotal}</button>`;
 
-    $('ovc').innerHTML = `<div class="row" style="justify-content:space-between;align-items:center;margin-bottom:6px"><h2 style="margin:0">Eurofront 1914 <small style="display:inline;font-size:15px;color:var(--ac)">v15.0</small></h2>${pwaBadge}</div>${saved}<p id="map-desc" style="margin-bottom:10px"></p>
+    $('ovc').innerHTML = `<div class="row" style="justify-content:space-between;align-items:center;margin-bottom:6px"><h2 style="margin:0">Eurofront 1914 <small style="display:inline;font-size:15px;color:var(--ac)">v16.0</small></h2><div class="row">${dosBtn}${pwaBadge}</div></div>${saved}<p id="map-desc" style="margin-bottom:10px"></p>
     <div class="row" style="margin-bottom:8px">
       <label class="mu">Theater <select id="maps">${Object.values(EF.MAPS).map(m => `<option value="${m.id}">${m.name}</option>`).join('')}</select></label>
       <label class="mu">Diplomacy <select id="alms"><option value="hist" selected>Historical</option><option value="ffa">Free for All</option></select></label>
@@ -1058,7 +1093,7 @@
 
   EF.onGameLoaded = function () {
     resize(); centerView(); EF.calcVis(); EF.refreshEco();
-    $('ov').style.display = 'none'; $('sb').style.display = 'none'; $('al').style.display = 'none'; $('gm').style.display = 'none'; $('ev').style.display = 'none'; closePeaceModal();
+    $('ov').style.display = 'none'; $('sb').style.display = 'none'; $('al').style.display = 'none'; $('gm').style.display = 'none'; $('ev').style.display = 'none'; closePeaceModal(); closeDossier();
     EF.G.sp = 0; EF.ui(true);
     EF.log(`Game loaded: ${EF.NATIONS[EF.G.me][0]}. Paused: press 1× to continue.`);
   };
@@ -1076,6 +1111,12 @@
       return `<div class="sl"><div><b>${EF.SLN[n]}</b><small>${info}</small></div><div class="bb">${btn}</div></div>`;
     }).join('');
     const seg = (v, l) => `<button data-g="road" data-s="${v}" class="${EF.OPT.roads === v ? 'on' : ''}">${l}</button>`;
+    const curTh = EF.getTheme ? EF.getTheme() : 'dark';
+    const tseg = (v, l) => `<button data-g="theme" data-s="${v}" class="${curTh === v ? 'on' : ''}">${l}</button>`;
+    const muted = EF.SFX && EF.SFX.isMuted();
+    const volPct = Math.round((EF.SFX ? EF.SFX.volume() : 0.4) * 100);
+    const achCount = EF.getAchievements ? Object.keys(EF.getAchievements()).length : 0;
+    const achTotal = (EF.ACH || []).length || 8;
     const updRow = PWA.waiting
       ? `<div class="sl" style="outline:1px solid var(--ac);margin-bottom:10px"><div><b>↻ Update available</b><small>Autosaves your campaign and loads the new version</small></div><div class="bb"><button data-g="pwa-upd" class="pri">Update &amp; Reload</button></div></div>`
       : '';
@@ -1091,7 +1132,16 @@
       ? '<small style="margin-top:2px">On iOS Safari: tap Share → Add to Home Screen to install.</small>'
       : '';
     const pwaSec = `<div class="gh">Offline App</div><div class="sl"><div><b>Eurofront 1914 PWA</b><small>${pwaStatus}</small>${iosHint}</div><div class="bb">${pwaBtn}</div></div>`;
-    $('gmt').innerHTML = `${updRow}<div class="gh" style="margin-top:0">Save &amp; load</div>${sl}<div class="row" style="margin:8px 0 4px"><button data-g="exp">Export code</button><button data-g="imp">Import code</button></div>${GM.mode ? `<textarea id="gmta" ${GM.mode === 'exp' ? 'readonly' : ''} placeholder="Paste a save code here">${GM.txt}</textarea><div class="row" style="margin-top:6px">${GM.mode === 'exp' ? '<button data-g="copy">Copy</button>' : '<button data-g="impgo" class="pri">Load code</button>'}</div>` : ''}${GM.msg ? `<div class="mu" style="margin-top:8px">${GM.msg}</div>` : ''}${pwaSec}<div class="gh">Roads</div><div class="seg" id="gseg">${seg('sub', 'Subtle')}${seg('hl', 'Selected')}${seg('all', 'Bright')}</div><div class="gh">Game</div><div class="row"><button data-g="help">How to play</button><button data-g="stats">Statistics</button><button data-g="quit" class="${GM.arm === 'quit' ? 'danger' : ''}">${GM.arm === 'quit' ? 'Quit?' : 'Main menu'}</button></div>`;
+    const themeSec = `<div class="gh">War-Room Theme</div><div class="seg" style="width:100%">${tseg('dark', 'Dark Glass')}${tseg('light', 'Daylight')}${tseg('parchment', '1914 Parchment')}</div>`;
+    const audioSec = `<div class="gh">Procedural Audio</div><div class="sl"><div style="flex:1"><div class="row" style="gap:8px"><button data-g="mute" class="${muted ? '' : 'pri'}">${muted ? '🔇 Muted' : '🔊 Sound ON'}</button><input id="gm-vol" type="range" min="0" max="100" value="${volPct}" style="flex:1"><span class="mu" style="min-width:32px">${volPct}%</span></div></div><div class="bb"><button data-g="sfx-test" title="Test telegraph sound">Test</button></div></div>`;
+    $('gmt').innerHTML = `${updRow}<div class="gh" style="margin-top:0">Save &amp; load</div>${sl}<div class="row" style="margin:8px 0 4px"><button data-g="exp">Export code</button><button data-g="imp">Import code</button></div>${GM.mode ? `<textarea id="gmta" ${GM.mode === 'exp' ? 'readonly' : ''} placeholder="Paste a save code here">${GM.txt}</textarea><div class="row" style="margin-top:6px">${GM.mode === 'exp' ? '<button data-g="copy">Copy</button>' : '<button data-g="impgo" class="pri">Load code</button>'}</div>` : ''}${GM.msg ? `<div class="mu" style="margin-top:8px">${GM.msg}</div>` : ''}${themeSec}${audioSec}${pwaSec}<div class="gh">Roads</div><div class="seg" id="gseg">${seg('sub', 'Subtle')}${seg('hl', 'Selected')}${seg('all', 'Bright')}</div><div class="gh">War Room &amp; Game</div><div class="row"><button data-g="replay">🎬 Campaign Replay</button><button data-g="dossier">🏅 Dossier (${achCount}/${achTotal})</button><button data-g="help">How to play</button><button data-g="stats">Statistics</button><button data-g="quit" class="${GM.arm === 'quit' ? 'danger' : ''}">${GM.arm === 'quit' ? 'Quit?' : 'Main menu'}</button></div>`;
+    const volEl = $('gm-vol');
+    if (volEl) {
+      volEl.oninput = () => {
+        if (EF.SFX) { EF.SFX.setVolume(+volEl.value / 100); if (EF.SFX.isMuted() && +volEl.value > 0) EF.SFX.setMuted(false); }
+        gmUI();
+      };
+    }
   }
   function gmOpen() { if (!EF.G) return; GM = { arm: null, txt: '', mode: '', msg: '', prevSp: EF.G.sp > 0 ? EF.G.sp : 0 }; if (GM.prevSp) EF.G.sp = 0; gmUI(); $('gm').style.display = 'flex'; EF.ui(true); }
   function gmClose() { $('gm').style.display = 'none'; if (GM.prevSp && EF.G && !EF.G.over && EF.G.sp === 0) EF.G.sp = GM.prevSp; GM.prevSp = 0; if (EF.G && !EF.G.over) EF.ui(true); }
@@ -1106,6 +1156,11 @@
     else if (a === 'copy') { navigator.clipboard && navigator.clipboard.writeText(GM.txt).then(() => { GM.msg = 'Copied!'; gmUI(); }); return; }
     else if (a === 'pwa-inst') { EF.installPWA(); return; }
     else if (a === 'pwa-upd') { EF.applyPWAUpdate(); return; }
+    else if (a === 'theme') { if (EF.applyTheme) EF.applyTheme(n, true); }
+    else if (a === 'mute') { if (EF.SFX) EF.SFX.setMuted(!EF.SFX.isMuted()); }
+    else if (a === 'sfx-test') { if (EF.SFX) { if (EF.SFX.isMuted()) EF.SFX.setMuted(false); EF.SFX.play('telegraph'); } }
+    else if (a === 'replay') { gmClose(); EF.openReplay(); return; }
+    else if (a === 'dossier') { gmClose(); EF.openDossier(); return; }
     else if (a === 'road') { EF.OPT.roads = n; EF.sset(EF.SK('opt'), JSON.stringify(EF.OPT)); if (EF.G) EF.G.dirty = 1; }
     else if (a === 'help') { gmClose(); $('hp').style.display = 'flex'; return; }
     else if (a === 'stats') { gmClose(); sbUI(); $('sb').style.display = 'flex'; return; }
@@ -1216,15 +1271,15 @@
       const tag = e.target && e.target.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
       if (e.key === 'Escape') {
-        const openModals = ['pm', 'np', 'gm', 'sb', 'hp'].filter(id => $(id).style.display === 'flex');
+        const openModals = ['dos', 'pm', 'np', 'gm', 'sb', 'hp'].filter(id => $(id).style.display === 'flex');
         if (openModals.length) {
-          openModals.forEach(id => { if (id === 'gm') gmClose(); else if (id === 'pm') closePeaceModal(); else $(id).style.display = 'none'; });
+          openModals.forEach(id => { if (id === 'gm') gmClose(); else if (id === 'pm') closePeaceModal(); else if (id === 'dos') closeDossier(); else $(id).style.display = 'none'; });
           return;
         }
         G.sel = null; G.tgt = null; G.sel_m = null; G.ms.clear(); G.ma.clear(); G.tgtA = null; G.tr.fill(0); G.dirty = 1; EF.ui(true);
         return;
       }
-      if (['pm', 'np', 'gm', 'sb', 'hp'].some(id => $(id).style.display === 'flex')) return;
+      if (['dos', 'pm', 'np', 'gm', 'sb', 'hp'].some(id => $(id).style.display === 'flex')) return;
       if (e.code === 'Space') { e.preventDefault(); G.sp = G.sp ? 0 : 1; EF.ui(true); }
       if (['[', ']', '+', '=', '-'].includes(e.key)) {
         const SPS = [0, 1, 2, 4, 8, 16, 32]; let i = SPS.indexOf(G.sp); if (i < 0) i = 1;
@@ -1255,13 +1310,15 @@
       const ok = EF.publishCommunique(G.me, $('np-title').value, $('np-body').value, $('np-anon').checked, $('np-tgt').value);
       if (ok) { $('np-title').value = ''; $('np-body').value = ''; newsUI(); }
     };
-    ['sb', 'hp', 'np', 'gm', 'pm'].forEach(id => $(id).addEventListener('click', e => {
+    ['sb', 'hp', 'np', 'gm', 'pm', 'dos'].forEach(id => $(id).addEventListener('click', e => {
       if (e.target === $(id)) {
         if (id === 'gm') gmClose();
         else if (id === 'pm') closePeaceModal();
+        else if (id === 'dos') closeDossier();
         else $(id).style.display = 'none';
       }
     }));
+    $('dos').addEventListener('click', e => { if (e.target && e.target.id === 'dosx') closeDossier(); });
     $('hpb').onclick = () => { $('hp').style.display = 'flex'; };
     $('hpx').onclick = () => { $('hp').style.display = 'none'; };
     $('gmb').onclick = gmOpen; $('gmx').onclick = gmClose;
@@ -1495,6 +1552,7 @@
   }
 
   window.addEventListener('DOMContentLoaded', () => {
+    if (EF.applyTheme && EF.OPT && EF.OPT.theme) EF.applyTheme(EF.OPT.theme, false);
     initDOM();
     initPWA();
     resize();

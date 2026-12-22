@@ -1,4 +1,4 @@
-const CACHE_NAME = 'eurofront1914-v15.0.0';
+const CACHE_NAME = 'eurofront1914-v16.0.0';
 
 const PRECACHE_ASSETS = [
   './',
@@ -16,6 +16,7 @@ const PRECACHE_ASSETS = [
   './js/maps/balkan1912.js',
   './js/engine/map-builder.js',
   './js/engine/state.js',
+  './js/engine/immersion.js',
   './js/engine/ministry.js',
   './js/engine/diplomacy.js',
   './js/engine/economy.js',

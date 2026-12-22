@@ -136,6 +136,7 @@
         doc: G.doc || {}, trad: G.trad || {}, tstat: G.tstat || {},
         evState: G.evState || { fired: {}, lastDay: -10 }, ministryBadge: G.ministryBadge || 0,
         wars: G.wars || {}, truces: G.truces || {}, tributes: G.tributes || [],
+        hist: G.hist || [],
         pht: G.pht || 0, et: G.et || 0, vt: G.vt || 0
       },
       R: EF.R,

@@ -96,7 +96,7 @@ Replaces binary 1-click white peace with a fast, 3-clause negotiation card evalu
 
 ---
 
-## v16.0 — War-Room Immersion, Procedural Audio & Campaign Replay
+## v16.0 — War-Room Immersion, Procedural Audio & Campaign Replay *(Shipped)*
 
 ### 1. Zero-File Procedural Web Audio Engine
 - Synthesized **Web Audio API** soundscape requiring zero external `.mp3`/`.ogg` downloads (100% tiny offline PWA footprint):

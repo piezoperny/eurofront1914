@@ -1059,6 +1059,8 @@
           if (EF.publishDailySurvey) EF.publishDailySurvey(curDay);
         }
         if (EF.checkDailyEvents) EF.checkDailyEvents(curDay);
+        if (EF.recordDaySnapshot) EF.recordDaySnapshot(curDay);
+        if (EF.checkAchievements) EF.checkAchievements(false);
       }
       if (G.mktOrders) G.mktOrders = G.mktOrders.filter(x => x.exp > G.t);
       if (G.tributes && G.tributes.length) {

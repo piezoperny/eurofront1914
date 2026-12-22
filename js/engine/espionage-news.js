@@ -25,6 +25,7 @@
       anonymous: !!anonymous
     });
     if (G.news.length > 60) G.news.length = 60;
+    if (G.t > 0 && EF.SFX) EF.SFX.play('telegraph');
   };
 
   EF.logSpy = function (msg) {

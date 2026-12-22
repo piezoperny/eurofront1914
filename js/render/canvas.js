@@ -26,6 +26,12 @@
   EF.fxAdd = function (t, x, y, c, x2, y2) {
     if (EF.FX.length > 140) EF.FX.shift();
     EF.FX.push({ t, x, y, c: c || '#fff', x2, y2, s: performance.now(), r: Math.random() * 6.28 });
+    if (EF.SFX) {
+      if (t === 'boom') EF.SFX.play('boom');
+      else if (t === 'clash') EF.SFX.play('clash');
+      else if (t === 'capture') EF.SFX.play('capture');
+      else if (t === 'water') EF.SFX.play('horn');
+    }
   };
   const FXD = { muzzle: 380, boom: 1500, clash: 1700, capture: 1600, water: 950, intercept: 850 };
 
@@ -86,12 +92,13 @@
     return C[p.o];
   }
 
-  const SAND = [226, 201, 140], SNOW = [238, 243, 247], SC2 = 2;
+  const SAND = [226, 201, 140], SNOW = [238, 243, 247], PARCH = [234, 219, 188], SC2 = 2;
   function paintProv(k) {
     const G = EF.G, p = EF.SD[k], c = modeColor(p), pix = EF.PIX[k], d = IMG.data;
     const dk = G.vis.has(p.id) ? 1 : 0.72;
     const W = EF.W, H = EF.H, L = EF.L, NZ = EF.NZ, TS = EF.TS, TN = EF.TN;
     const unrestStripe = G.mapMode === 'mor' && p.st < 0.35;
+    const isParch = document.documentElement.dataset.theme === 'parchment';
 
     for (let n = 0; n < pix.length; n++) {
       const i = pix[n], x = i % W, y = (i / W) | 0;
@@ -105,6 +112,7 @@
       let R_ = c[0] * f, G_ = c[1] * f, B_ = c[2] * f;
       if (sa) { R_ += (SAND[0] * f - R_) * sa; G_ += (SAND[1] * f - G_) * sa; B_ += (SAND[2] * f - B_) * sa; }
       if (sn2) { R_ += (SNOW[0] * f - R_) * sn2; G_ += (SNOW[1] * f - G_) * sn2; B_ += (SNOW[2] * f - B_) * sn2; }
+      if (isParch) { R_ += (PARCH[0] * f - R_) * 0.30; G_ += (PARCH[1] * f - G_) * 0.30; B_ += (PARCH[2] * f - B_) * 0.30; }
       const o = i * 4;
       d[o] = R_; d[o + 1] = G_; d[o + 2] = B_; d[o + 3] = 255;
     }
@@ -113,12 +121,13 @@
   function updateLand() {
     const G = EF.G, dirty = new Set();
     const mode = G.mapMode || 'pol';
+    const th = document.documentElement.dataset.theme || '';
     EF.SD.forEach((p, k) => {
       if (p.o0 === 'SEA') return;
       const dipExtra = mode === 'dip'
         ? ((EF.R[G.me] && EF.R[G.me][p.o]) || 'peace') + (EF.isEmbargoed(G.me, p.o) ? ':e' : '')
         : (mode === 'mor' ? String(Math.round((p.st ?? 1) * 20)) : '');
-      const sig = mode + ':' + p.o + ':' + (G.vis.has(p.id) ? '1' : '0') + ':' + dipExtra;
+      const sig = th + ':' + mode + ':' + p.o + ':' + (G.vis.has(p.id) ? '1' : '0') + ':' + dipExtra;
       if (ST[k] !== sig) {
         ST[k] = sig;
         dirty.add(k);
