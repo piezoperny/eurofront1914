@@ -287,25 +287,93 @@ body.pmin #pmin { transform: rotate(180deg); }
 #gseg button { flex: 1; }
 
 @media (max-width: 860px) {
-  #top { top: 8px; left: 8px; right: 8px; gap: 5px 8px; padding: 7px 10px; }
+  #top {
+    top: calc(8px + env(safe-area-inset-top, 0px)); left: 8px; right: 8px;
+    min-height: 0; padding: 6px 8px; border-radius: 14px;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+    grid-template-areas:
+      "dt dt bnp bsb gmb"
+      "gd rs rs rs rs"
+      "sp sp sp pr pr";
+    align-items: center;
+    gap: 5px 6px;
+  }
   .brand, .grow { display: none; }
-  #rs { width: 100%; overflow-x: auto; scrollbar-width: none; gap: 4px; }
-  aside { top: auto; left: 8px; right: 8px; bottom: 8px; width: auto; height: var(--shh); transition: height 0.25s; }
-  #grab { display: block; flex: none; width: 44px; height: 5px; padding: 8px 0; box-sizing: content-box; background: var(--line); background-clip: content-box; border-radius: 9px; margin: 0 auto; cursor: pointer; }
-  #tk { max-width: calc(100vw - 24px); bottom: calc(var(--shh) + 62px); }
-  #zb { bottom: calc(var(--shh) + 14px); left: auto; right: 10px; flex-direction: row; }
-  #mmode { bottom: calc(var(--shh) + 56px); left: 10px; }
+  #dt { grid-area: dt; min-width: 0; gap: 6px; font-size: 12px; }
+  #dt b { font-size: 12.5px; }
+  #bnp { grid-area: bnp; padding: 4px 8px; font-size: 11.5px; white-space: nowrap; }
+  #bsb { grid-area: bsb; padding: 4px 8px; font-size: 11.5px; white-space: nowrap; }
+  #gmb { grid-area: gmb; padding: 4px 8px; font-size: 13px; line-height: 1.1; }
+  #gd { grid-area: gd; }
+  #rs {
+    grid-area: rs; min-width: 0; overflow-x: auto; scrollbar-width: none;
+    gap: 4px; -webkit-overflow-scrolling: touch; padding-bottom: 1px;
+  }
+  #rs::-webkit-scrollbar { display: none; }
+  .rc { padding: 3px 7px; gap: 3px; font-size: 11.5px; }
+  .rc img { width: 14px; height: 14px; }
+  .rc small { font-size: 10px; margin-left: 1px; }
+  #sp {
+    grid-area: sp; display: flex; flex-wrap: nowrap; width: max-content; max-width: 100%;
+    overflow-x: auto; scrollbar-width: none; padding: 2px; gap: 1px; border-radius: 9px;
+  }
+  #sp::-webkit-scrollbar { display: none; }
+  #sp button { padding: 4px 7px; font-size: 11px; white-space: nowrap; }
+  #sp button[data-s="0"] { min-width: 26px; padding: 4px 5px; }
+  #pr {
+    grid-area: pr; text-align: right; font-size: 10.5px;
+    max-width: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+
+  aside {
+    top: auto; left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+    width: auto; height: var(--shh); transition: height 0.25s; border-radius: 15px;
+  }
+  #grab {
+    display: block; flex: none; width: 38px; height: 4px; padding: 6px 0 3px;
+    box-sizing: content-box; background: var(--line); background-clip: content-box;
+    border-radius: 9px; margin: 0 auto; cursor: pointer;
+  }
+  #tabs { padding: 2px 6px 5px; gap: 2px; align-items: center; }
+  #tabs button { padding: 6px 2px; font-size: 10.5px; border-radius: 8px; }
+  body.pmin #tabs button.on { background: none; color: var(--tx); }
+  #pmin { width: 26px; height: 26px; font-size: 15px; flex: none; display: inline-flex; align-items: center; justify-content: center; }
+
+  #tk { max-width: calc(100vw - 20px); left: 10px; bottom: calc(var(--shh) + env(safe-area-inset-bottom, 0px) + 54px); }
+  #zb {
+    bottom: calc(var(--shh) + env(safe-area-inset-bottom, 0px) + 12px);
+    left: auto; right: 8px; height: 34px; flex-direction: row; align-items: center;
+    gap: 2px; padding: 3px; border-radius: 12px;
+  }
+  #zb button { width: 28px; height: 28px; font-size: 15px; border-radius: 9px; display: inline-flex; align-items: center; justify-content: center; }
+  #mmode {
+    bottom: calc(var(--shh) + env(safe-area-inset-bottom, 0px) + 12px);
+    left: 8px; right: 170px; height: 34px; align-items: center;
+    gap: 2px; padding: 3px; border-radius: 12px;
+    overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  }
+  #mmode::-webkit-scrollbar { display: none; }
+  #mmode button { height: 28px; padding: 0 7px; font-size: 10.5px; white-space: nowrap; flex: 0 0 auto; border-radius: 9px; }
+
   #lg { display: none; }
-  #ofr { top: 132px; left: 50%; }
-  body.pmin { --shh: 54px; }
+  #ofr { top: calc(var(--toph, 96px) + 14px); left: 50%; }
+  body.pmin { --shh: 52px; }
   body.pmin aside { display: flex; }
   body.pmin .tabc { display: none; }
   body.pmin #pexp { display: none; }
-  #abar { left: 50%; bottom: calc(var(--shh) + 64px); }
-  #fmenu { left: 50%; bottom: calc(var(--shh) + 128px); }
-  #tabs { padding: 4px 4px; gap: 1px; }
-  #tabs button { padding: 7px 3px; font-size: 10.5px; }
-  #pmin { width: 24px; font-size: 14px; }
+  #abar { left: 50%; bottom: calc(var(--shh) + env(safe-area-inset-bottom, 0px) + 56px); }
+  #fmenu { left: 50%; bottom: calc(var(--shh) + env(safe-area-inset-bottom, 0px) + 120px); }
+}
+
+@media (max-width: 600px) {
+  .m-hide { display: none; }
+  #dt .mu { display: none; }
+  #zb button[data-z="1.35"],
+  #zb button[data-z="0.74"] { display: none; }
+  #mmode { right: 112px; }
+  #mmode button { padding: 0 6px; font-size: 10px; }
+  #sp button { padding: 3px 6px; }
 }
 
 /* War Ministry: Doctrines & War Traditions */

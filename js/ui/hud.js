@@ -65,7 +65,7 @@
     cv.style.width = w + 'px'; cv.style.height = h + 'px';
     const pmn = !!(document.body && document.body.classList && document.body.classList.contains('pmin'));
     PW = w > 860 ? (pmn ? 0 : 368) : 0;
-    SHEET = w > 860 ? 0 : (pmn ? 54 : h * (tall ? 0.76 : 0.42));
+    SHEET = w > 860 ? 0 : (pmn ? 52 : h * (tall ? 0.76 : 0.42));
     TOPH = w > 860 ? 62 : 104;
     fitTop();
     K0 = Math.min((w - PW - 24) / EF.W, (h - TOPH - SHEET - 24) / EF.H);
