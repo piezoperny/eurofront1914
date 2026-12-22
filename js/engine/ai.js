@@ -19,41 +19,42 @@
     // 0. War Ministry Doctrine Research
     if (EF.aiResearch) EF.aiResearch(o);
 
-    // 1. Proactive AI Construction (including Aerodromes!)
+    // 1. Proactive AI Construction (prioritize Industry Lv2 before Aerodromes; protect Food)
     if (G.g[o] >= 35 && Math.random() > D.mis * 0.7) {
-      const ip = bst(my.filter(p => p.ind < 2 && !hn(p)), p => (p.cap ? 6 : p.v) - p.ind * 2);
+      const ip = bst(my.filter(p => p.ind < 2 && !hn(p)), p => (p.cap ? 8 : p.v * 2) + (p.ind === 1 ? 3 : 0));
       if (ip && EF.canCons(o, ip, 'ind')) EF.startCons(o, ip, 'ind');
 
       const pp = bst(my.filter(p => p.coastal && p.port < 2), p => (p.cap ? 5 : p.v));
-      if (pp && EF.canCons(o, pp, 'port')) EF.startCons(o, pp, 'port');
+      if (pp && G.g[o] > 90 && EF.canCons(o, pp, 'port')) EF.startCons(o, pp, 'port');
 
-      const aeroPool = EF.hasDoc && EF.hasDoc(o, 'aviation') ? my.filter(p => p.aero < 2 && p.ind >= 1) : my.filter(p => p.aero < 2 && p.ind >= 1 && !hn(p));
+      // Only build Aerodromes where Industry Lv2 can actually produce Airplanes (or forward rebase bases once Aviation is unlocked)
+      const aeroPool = EF.hasDoc && EF.hasDoc(o, 'aviation') ? my.filter(p => p.aero < 2 && p.ind >= 2) : [];
       const ap = bst(aeroPool, p => (hn(p) ? 7 : 0) + (p.cap ? 5 : p.v));
       if (ap && EF.canCons(o, ap, 'aero')) EF.startCons(o, ap, 'aero');
 
       const wp = bst(front.filter(p => p.walls < 3), thr);
-      if (wp && thr(wp) > EF.pwr(wp.u) * 0.4 && EF.canCons(o, wp, 'wall')) EF.startCons(o, wp, 'wall');
+      if (wp && thr(wp) > EF.pwr(wp.u) * 0.45 && EF.canCons(o, wp, 'wall')) EF.startCons(o, wp, 'wall');
 
       const rp = bst(front.filter(p => p.inf < 2), p => p.v);
       if (rp && EF.canCons(o, rp, 'inf')) EF.startCons(o, rp, 'inf');
 
-      const bp = bst(my.filter(x => x.bar < 2 && x.st > 0.5 && !hn(x)), x => x.v);
-      if (bp && rs.f > 25 && G.g[o] > 60 && EF.canCons(o, bp, 'bar')) EF.startCons(o, bp, 'bar');
+      const bp = bst(my.filter(x => x.bar < 2 && x.st > 0.6 && !hn(x)), x => x.v);
+      if (bp && rs.f > 45 && G.g[o] > 90 && EF.canCons(o, bp, 'bar')) EF.startCons(o, bp, 'bar');
     }
 
-    // 2. Stock Market Order Board + Neutral Merchant Trading
-    const NEEDR = { f: 45, s: 38, o: 32, c: 32, w: 32 };
+    // 2. Stock Market Order Board + Neutral Merchant Trading (emergency Food & Oil protection)
+    const NEEDR = { f: 55, s: 38, o: 34, c: 32, w: 30 };
     EF.RK.forEach(r => {
       const have = rs[r], want = NEEDR[r];
-      if (have < want * 0.5 && G.g[o] > 30) {
-        // First try filling cheap non-embargoed sell orders
+      const urgent = r === 'f' && have < 22;
+      if ((have < want * 0.55 || urgent) && G.g[o] > (urgent ? 12 : 30)) {
         const sellOrd = (G.mktOrders || [])
-          .filter(x => x.r === r && x.side === 'sell' && x.o !== o && !EF.isEmbargoed(o, x.o) && x.px <= G.px[r] * 1.15)
+          .filter(x => x.r === r && x.side === 'sell' && x.o !== o && !EF.isEmbargoed(o, x.o) && x.px <= G.px[r] * (urgent ? 1.5 : 1.15))
           .sort((a, b) => a.px - b.px)[0];
         if (sellOrd) {
           EF.fillOrder(o, sellOrd.id, Math.min(sellOrd.qty, Math.floor(G.g[o] / sellOrd.px), 15));
-        } else if (G.px[r] < EF.BP[r] * 2.2 && G.g[o] > 40 + G.px[r] * 6) {
-          EF.trade(o, r, Math.min(12, Math.ceil((want - have) / 2)));
+        } else if (G.px[r] < EF.BP[r] * (urgent ? 3.5 : 2.3) && G.g[o] > (urgent ? 12 : 40 + G.px[r] * 5)) {
+          EF.trade(o, r, Math.min(15, Math.ceil((want - have) / 2)));
         }
       } else if (have > want * 2.1) {
         if (Math.random() < 0.45 && G.mktOrders.length < 18) {
@@ -64,22 +65,21 @@
       }
     });
 
-    // 3. Smart Recruitment across all 10 units
+    // 3. Smart Recruitment across all 10 units (don't block mechanized/air/naval units when Food is low)
     const pool = (front.length ? front : my).slice().sort((a, b) => thr(b) - thr(a));
     for (let i = 0; i < 6; i++) {
       const ip2 = my.filter(q => q.ind > 0 || q.aero > 0);
       const src = (i % 2 && ip2.length) ? ip2 : pool;
       const p = src[Math.min(i % 3, src.length - 1)];
       if (!p || p.q.length >= EF.slotsOf(p) + 2) continue;
-      if (rs.f < 6) break;
-      const ok = EF.T.map((_, k) => k).filter(k => EF.canRecruit(o, p, k));
+      const ok = EF.T.map((_, k) => k).filter(k => (k >= 2 || rs.f >= 8) && EF.canRecruit(o, p, k));
       if (!ok.length) continue;
       const bag = [];
       ok.forEach(k => {
         // 0:Inf, 1:Cav, 2:ArmCar, 3:Art, 4:LTank, 5:HTank, 6:Railgun, 7:Plane, 8:Sub, 9:Battleship
-        let w = [2, 2, 3, 4, 4, 4, 3, 4, 3, 3][k];
-        if (p.ind >= 2 && (k === 5 || k === 6 || k === 7)) w += 3;
-        if (p.aero >= 1 && k === 7) w += 3;
+        let w = [2, 2, 3, 4, 4, 5, 4, 5, 3, 4][k];
+        if (p.ind >= 2 && (k === 5 || k === 6 || k === 7 || k === 9)) w += 4;
+        if (p.aero >= 1 && k === 7) w += 4;
         if (p.coastal && p.port >= 1 && (k === 8 || k === 9)) w += 3;
         for (let n = 0; n < w; n++) bag.push(k);
       });
@@ -268,7 +268,7 @@
         const truced = EF.hasTruce && EF.hasTruce(o, q);
         if (st === 'war') {
           const ws = EF.warscore ? EF.warscore(o, q) : 0;
-          if (ws <= -25 || (en.length >= 2 && ws <= -10) || a < 0.65 * b || Math.random() < 0.04) {
+          if (ws <= -32 || (en.length >= 2 && ws <= -20) || a < 0.52 * b) {
             const terms = EF.aiBuildPeaceOffer ? EF.aiBuildPeaceOffer(o, q) : {};
             if (EF.proposePeace) EF.proposePeace(o, q, terms);
           }
